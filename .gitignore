@@ -1,0 +1,160 @@
+# Python caches and local tooling
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# Environments
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+env/
+ENV/
+conda-meta/
+
+# IDE and OS files
+.DS_Store
+.idea/
+.vscode/
+.claude/
+*.swp
+*.swo
+*~
+
+# Keep only this repository's root ignore policy; do not upload metadata from referenced code.
+**/.git/
+**/.gitignore
+!/.gitignore
+
+# Documentation policy: keep only the root README for GitHub.
+*.md
+*.MD
+!/README.md
+!/readme.md
+
+# Build and package artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+pip-wheel-metadata/
+htmlcov/
+.coverage
+.coverage.*
+
+# Logs and temporary files
+*.log
+logs/
+nohup*
+tmp/
+temp/
+trash*/
+*_tmp/
+_code_package_tmp/
+/=0.34.0,
+
+# Large model/checkpoint artifacts
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.onnx
+*.engine
+*.weights
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.rar
+*.7z
+
+# Keep lightweight checkpoint configs when useful.
+!wanMark/ckpts/*.yaml
+!wanMark/ckpts/*.yml
+
+# Downloaded foundation models and local pretrained weights
+/Wan2.2-TI2V-5B-Diffusers/
+/Wan2.2-T2V-A14B*/
+/Wan2.2-I2V-A14B*/
+/Wan2.2-S2V-14B*/
+/Wan2.2-Animate-14B*/
+/ckpts/
+/models/
+/fg/models/
+/src/sam-2/
+/VBench/
+
+# Upstream Wan2.2 inference scaffold is not used by the current Diffusers-based WanMark experiments.
+/wan/
+/generate.py
+/gen_video.py
+/assets/
+/examples/
+/requirements_animate.txt
+/requirements_s2v.txt
+/pyproject.toml
+/Makefile
+/LICENSE.txt
+
+# Metadata from the vendored/local VideoSeal dependency that should not be uploaded.
+/videoSeal/.git/
+/videoSeal/.gitignore
+/videoSeal/.gitmodules
+/videoSeal/.pre-commit-config.yaml
+/videoSeal/LICENSE
+/videoSeal/LICENSE.txt
+
+# Test, smoke, and temporary Python scripts.
+test.py
+test_*.py
+*_test.py
+tests/
+temp_*.py
+*_smoke*.py
+
+# These are production fg modules despite the historical "_test.py" suffix.
+!/fg/full_shuffle_no_anchor_reorder_test.py
+!/fg/segmented_shuffle_sort_test.py
+
+# Generated media and experiment outputs
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.mpg
+*.mpeg
+*.gif
+*.wav
+*.mp3
+
+/results/
+/output/
+/outputs/
+/custom_runs/
+/manual_generations/
+/manual_vbench/**/eval_results/
+/videoSeal/outputs/
+/fg/smoke_outputs/
+/fg/test_output_set/
+
+# Local datasets and generated WanMark/VBench artifacts
+/datasets/
+/images_dataset/
+/720p_images/
+
+# Single-run files produced by local smoke tests
+/i2v_output.mp4
+/ti2v-5B_*_*.mp4
+/wanMark/i2v_output.mp4
+/wanMark/datasets/
+/wanMark/secret_key.txt
+/wanMark/watermark_flat.txt
