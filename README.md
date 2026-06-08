@@ -14,12 +14,8 @@ WanMark is an experimental framework for robust watermarking in Wan2.2-based vid
 
 ```text
 wanMark/
-  Main experiment pipeline: embedding, extraction, robustness evaluation,
-  first-frame reference watermarking, VBench export, and formal evaluation.
-
-fg/
-  Temporal synchronization recovery module for frame shuffle, insertion, and
-  deletion attacks.
+  Main paper source package. It contains the generation pipeline, watermark
+  modules, temporal recovery modules, evaluation runners, and shared utilities.
 
 manual_vbench/
   Utilities for preparing clean-vs-watermarked I2V VBench bundles and
@@ -27,6 +23,9 @@ manual_vbench/
 
 videoSeal/
   Local VideoSeal/ChunkySeal dependency used by first-frame watermarking.
+
+scripts/
+  Shell entrypoints for i2v/t2v single_880 and group12x4 formal runs.
 
 requirements.txt
   Core Python dependencies for the current experiments.
@@ -53,7 +52,7 @@ Full experiments expect the following local assets:
 Wan2.2-TI2V-5B-Diffusers/
 wanMark/ckpts/y_256b_img.pth
 wanMark/ckpts/pixelseal_checkpoint.pth
-fg/models/Tartan-C-T-TSKH-spring540x960-M.pth
+wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth
 ```
 
 For I2V VBench experiments, prepare a local VBench checkout and origin images:
@@ -76,7 +75,7 @@ Run commands from the repository root.
 ### Batch Watermark Embedding
 
 ```bash
-python wanMark/main.py \
+python -m wanMark.cli \
   --mode embed_batch \
   --batch_limit 5 \
   --batch_image_dir VBench/vbench2_beta_i2v/data/origin \
@@ -90,7 +89,7 @@ python wanMark/main.py \
 ### Batch Watermark Extraction
 
 ```bash
-python wanMark/main.py \
+python -m wanMark.cli \
   --mode extract_batch \
   --batch_limit 5 \
   --experiment_root_dir VBench/vbench2_beta_i2v/data/experiment_data/debug_run \
@@ -103,21 +102,20 @@ python wanMark/main.py \
 ### Formal I2V Robustness Evaluation
 
 ```bash
-bash wanMark/run_i2v_formal_eval.sh formal_eval80_single880
+bash scripts/run_i2v_single880.sh formal_eval80_single880
 ```
 
 The formal runner generates watermarked videos, applies spatial and temporal attacks, runs extraction, invokes temporal recovery when needed, and writes JSON summaries under the selected experiment directory.
 
 ## Main Modules
 
-- `wanMark/embed.py`: watermark generation and Wan2.2 Diffusers video generation.
-- `wanMark/extract.py`: inversion-based latent watermark extraction and accuracy reporting.
-- `wanMark/chunkyseal_bridge.py`: VideoSeal/ChunkySeal first-frame watermark bridge.
-- `wanMark/first_frame_reference.py`: first-frame locator, sparse reference payload, and parity utilities.
-- `wanMark/fg_bridge.py`: integration between WanMark and temporal recovery.
-- `wanMark/batch_robustness_eval.py`: spatial and temporal attack evaluation.
-- `wanMark/formal_eval_runner.py`: clean generation, robustness evaluation, and optional VBench orchestration.
-- `fg/main.py`: entrypoint for temporal synchronization recovery tasks.
+- `wanMark/cli.py`: single-sample and batch embedding/extraction entrypoint.
+- `wanMark/pipeline/embed.py`: watermark generation and Wan2.2 Diffusers video generation.
+- `wanMark/pipeline/extract.py`: inversion-based latent watermark extraction and accuracy reporting.
+- `wanMark/watermark/`: latent codec, VideoSeal bridge, first-frame reference, and syndrome decoding.
+- `wanMark/temporal_recovery/`: frame shuffle, insertion, and deletion detection/recovery.
+- `wanMark/evaluation/robustness.py`: spatial and temporal attack evaluation.
+- `wanMark/evaluation/formal_runner.py`: clean generation, robustness evaluation, and optional VBench orchestration.
 
 ## Evaluation Notes
 

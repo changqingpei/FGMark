@@ -89,6 +89,7 @@ _code_package_tmp/
 /ckpts/
 /models/
 /fg/models/
+/fg/
 /src/sam-2/
 /VBench/
 
@@ -128,10 +129,6 @@ tests/
 temp_*.py
 *_smoke*.py
 
-# These are production fg modules despite the historical "_test.py" suffix.
-!/fg/full_shuffle_no_anchor_reorder_test.py
-!/fg/segmented_shuffle_sort_test.py
-
 # Generated media and experiment outputs
 *.mp4
 *.avi
@@ -164,5 +161,6 @@ temp_*.py
 /ti2v-5B_*_*.mp4
 /wanMark/i2v_output.mp4
 /wanMark/datasets/
+/wanMark/temporal_recovery/models/
 /wanMark/secret_key.txt
 /wanMark/watermark_flat.txt
