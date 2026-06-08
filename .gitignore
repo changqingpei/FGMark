@@ -112,6 +112,14 @@ _code_package_tmp/
 /videoSeal/LICENSE
 /videoSeal/LICENSE.txt
 
+# Historical WanMark utilities not needed for the formal i2v/t2v single_880 and group12x4 runs.
+/wanMark/batch_frame_shuffle_eval.py
+/wanMark/first_frame_seal_eval.py
+/wanMark/generate_clean_t2v_uniform40.py
+/wanMark/inverse_scheduler.py
+/wanMark/monitor_formal_eval.py
+/wanMark/run_t2v_clean_uniform40.sh
+
 # Test, smoke, and temporary Python scripts.
 test.py
 test_*.py

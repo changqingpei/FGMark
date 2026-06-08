@@ -122,6 +122,7 @@ The formal runner generates watermarked videos, applies spatial and temporal att
 ## Evaluation Notes
 
 - Current latent watermark length: `880` bits.
+- Exposed capacity modes: `single_880` and `group12x4`.
 - Default resolution: `1280x704`.
 - Default video length: `61` frames.
 - Default generation and inversion steps: `50`.

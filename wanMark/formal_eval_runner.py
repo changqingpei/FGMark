@@ -259,7 +259,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--watermark-capacity-mode",
         default="single_880",
-        choices=["single_880", "group8x6", "group12x4", "group16x3"],
+        choices=["single_880", "group12x4"],
         type=str,
     )
     parser.add_argument(

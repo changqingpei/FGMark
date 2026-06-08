@@ -2,7 +2,6 @@ import argparse
 
 from embed import embed, embed_batch, prepare_batch_watermarks
 from extract import extract, extract_batch
-from first_frame_seal_eval import eval_existing_first_frame_seal_with_crf, eval_first_frame_seal_batch
 
 
 DEFAULT_EXPERIMENT_IMAGE_DIR = "/root/autodl-tmp/Wan2.2/VBench/vbench2_beta_i2v/data/origin"
@@ -39,9 +38,6 @@ def build_parser():
             "embed_batch",
             "extract_batch",
             "prepare_watermarks",
-            "eval_first_frame_seal_batch",
-            "eval_existing_first_frame_seal_with_crf",
-            "prepare_vbench_i2v_eval",
         ],
         help="运行模式：单样本嵌入、单样本提取、批量嵌入、批量提取或仅预生成水印",
     )
@@ -84,7 +80,7 @@ def build_parser():
     parser.add_argument(
         "--watermark-capacity-mode",
         default="single_880",
-        choices=["single_880", "group8x6", "group12x4", "group16x3"],
+        choices=["single_880", "group12x4"],
         type=str,
     )
 
@@ -213,38 +209,6 @@ def run_prepare_watermarks(args):
     print(f"Prepared watermark files for {len(samples)} samples")
 
 
-def run_eval_first_frame_seal_batch(args):
-    summary = eval_first_frame_seal_batch(args, limit=args.batch_limit)
-    print(
-        "First-frame seal batch finished: "
-        f"samples={summary['num_samples']}, "
-        f"avg_raw_generated_bit_accuracy={summary['average_raw_generated_bit_accuracy']:.6f}, "
-        f"avg_video_bit_accuracy={summary['average_video_bit_accuracy']:.6f}"
-    )
-
-
-def run_eval_existing_first_frame_seal_with_crf(args):
-    summary = eval_existing_first_frame_seal_with_crf(args)
-    print(
-        "First-frame seal CRF batch finished: "
-        f"samples={summary['num_samples']}, "
-        f"avg_attacked_video_bit_accuracy={summary['average_attacked_video_bit_accuracy']:.6f}"
-    )
-
-
-def run_prepare_vbench_i2v_eval(args):
-    from vbench_export import prepare_vbench_i2v_eval
-
-    summary = prepare_vbench_i2v_eval(args, limit=args.batch_limit)
-    print(
-        "Prepared VBench-I2V eval bundle: "
-        f"samples={summary['num_samples']}, "
-        f"videos_dir={summary['videos_dir']}, "
-        f"images_dir={summary['images_dir']}, "
-        f"manifest_path={summary['manifest_path']}"
-    )
-
-
 def main(args):
     if args.num_inversion_steps is None:
         args.num_inversion_steps = args.num_inference_steps
@@ -263,15 +227,6 @@ def main(args):
         return
     if args.mode == "prepare_watermarks":
         run_prepare_watermarks(args)
-        return
-    if args.mode == "eval_first_frame_seal_batch":
-        run_eval_first_frame_seal_batch(args)
-        return
-    if args.mode == "eval_existing_first_frame_seal_with_crf":
-        run_eval_existing_first_frame_seal_with_crf(args)
-        return
-    if args.mode == "prepare_vbench_i2v_eval":
-        run_prepare_vbench_i2v_eval(args)
         return
 
     raise ValueError(f"Unsupported mode: {args.mode}")
