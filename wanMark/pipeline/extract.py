@@ -583,6 +583,389 @@ def _compute_accuracy_from_bits(bits_tensor, gt_bits):
     return (bits_tensor == gt).float().mean().item()
 
 
+def _summary_from_float_values(values):
+    clean = [float(value) for value in values if value is not None]
+    if not clean:
+        return {
+            "count": 0,
+            "mean": None,
+            "min": None,
+            "max": None,
+            "median": None,
+            "std": None,
+        }
+
+    arr = torch.tensor(clean, dtype=torch.float32)
+    return {
+        "count": int(arr.numel()),
+        "mean": float(arr.mean().item()),
+        "min": float(arr.min().item()),
+        "max": float(arr.max().item()),
+        "median": float(arr.median().item()),
+        "std": float(arr.std(unbiased=False).item()) if arr.numel() > 1 else 0.0,
+    }
+
+
+def _pearson_from_float_values(xs, ys):
+    if xs is None or ys is None or len(xs) != len(ys) or len(xs) < 2:
+        return None
+    x = torch.tensor([float(value) for value in xs], dtype=torch.float32)
+    y = torch.tensor([float(value) for value in ys], dtype=torch.float32)
+    x = x - x.mean()
+    y = y - y.mean()
+    denom = torch.sqrt((x * x).sum() * (y * y).sum())
+    if float(denom.item()) <= 1e-12:
+        return None
+    return float(((x * y).sum() / denom).item())
+
+
+def _load_attack_prepare_diagnostic(sample_paths):
+    if sample_paths is None:
+        return None
+    meta_path = sample_paths["sample_dir"] / "attack_prepare_meta.json"
+    if not meta_path.exists():
+        return None
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return {"read_error": repr(exc), "path": str(meta_path)}
+
+    keep_keys = (
+        "attack_category",
+        "attack_name",
+        "ablation",
+        "uses_temporal_recovery_adapter",
+        "uses_reorder_recovery",
+        "uses_insert_detection",
+        "uses_delete_gap_detection",
+        "uses_delete_nearest_fill",
+        "uses_temporal_group_weights",
+        "source_frame_count",
+        "output_frame_count_before_padding",
+        "output_frame_count",
+        "exact_position_match_ratio",
+        "pairwise_order_accuracy",
+        "first_output_original_index",
+        "frame_pad_meta",
+    )
+    return {
+        "path": str(meta_path),
+        **{key: meta.get(key) for key in keep_keys if key in meta},
+    }
+
+
+def _compute_framewise_latent_diagnostics(
+    *,
+    framewise_bits: torch.Tensor,
+    framewise_confidence: torch.Tensor,
+    gt_bits,
+    final_bits_flat: torch.Tensor,
+    avg_accuracy,
+    bayes_accuracy,
+    latent_accuracy,
+    fused_accuracy,
+):
+    if framewise_bits is None or framewise_bits.numel() == 0:
+        return {
+            "enabled": False,
+            "reason": "missing_framewise_bits",
+        }
+
+    frame_count = int(framewise_bits.shape[0])
+    if frame_count <= 0:
+        return {
+            "enabled": False,
+            "reason": "empty_framewise_bits",
+        }
+
+    bits_by_frame = framewise_bits.detach().to(torch.uint8).reshape(frame_count, -1)
+    gt = torch.from_numpy(gt_bits).to(bits_by_frame.device).to(torch.uint8).view(-1)
+    compare_bits = min(int(bits_by_frame.shape[1]), int(gt.numel()))
+    if compare_bits <= 0:
+        return {
+            "enabled": False,
+            "reason": "no_comparable_bits",
+            "frame_count_excluding_first_latent": frame_count,
+        }
+
+    bits_by_frame = bits_by_frame[:, :compare_bits]
+    gt = gt[:compare_bits]
+    correct_by_frame_bit = (bits_by_frame == gt.view(1, -1)).float()
+    accuracy_by_frame_tensor = correct_by_frame_bit.mean(dim=1).detach().cpu()
+    accuracy_by_frame = [float(value) for value in accuracy_by_frame_tensor.tolist()]
+
+    confidence_by_frame = None
+    if framewise_confidence is not None and framewise_confidence.numel() > 0:
+        confidence = framewise_confidence.detach().float().reshape(frame_count, -1)
+        if confidence.shape[1] >= compare_bits:
+            confidence_by_frame = [
+                float(value)
+                for value in confidence[:, :compare_bits].mean(dim=1).detach().cpu().tolist()
+            ]
+
+    bit_correct_fraction = correct_by_frame_bit.mean(dim=0)
+    bit_correct_fraction_values = [float(value) for value in bit_correct_fraction.detach().cpu().tolist()]
+    simple_majority_correct_strict = bit_correct_fraction > 0.5
+    simple_majority_correct_tie_ok = bit_correct_fraction >= 0.5
+
+    frame_vote_fraction_one = bits_by_frame.float().mean(dim=0)
+    simple_majority_bits = (frame_vote_fraction_one >= 0.5).to(torch.uint8)
+    final_bits = final_bits_flat.detach().to(torch.uint8).to(bits_by_frame.device).view(-1)[:compare_bits]
+
+    sorted_indices = sorted(range(len(accuracy_by_frame)), key=lambda idx: accuracy_by_frame[idx])
+
+    def _frame_rows(indices):
+        rows = []
+        for idx in indices:
+            rows.append(
+                {
+                    "latent_frame_index_excluding_first": int(idx),
+                    "source_latent_t": int(idx + 1),
+                    "accuracy": float(accuracy_by_frame[idx]),
+                    "mean_confidence": None
+                    if confidence_by_frame is None
+                    else float(confidence_by_frame[idx]),
+                }
+            )
+        return rows
+
+    framewise_mean_accuracy = (
+        float(accuracy_by_frame_tensor.mean().item()) if accuracy_by_frame else None
+    )
+    framewise_best_accuracy = max(accuracy_by_frame) if accuracy_by_frame else None
+
+    return {
+        "enabled": True,
+        "diagnostic_version": 1,
+        "scope": (
+            "latent framewise extraction before temporal aggregation; "
+            "the first latent frame is excluded by the latent codec"
+        ),
+        "frame_count_excluding_first_latent": frame_count,
+        "compare_bits": int(compare_bits),
+        "accuracy_by_latent_frame_excluding_first": accuracy_by_frame,
+        "mean_confidence_by_latent_frame_excluding_first": confidence_by_frame,
+        "framewise_accuracy_stats": _summary_from_float_values(accuracy_by_frame),
+        "framewise_confidence_stats": _summary_from_float_values(confidence_by_frame or []),
+        "lowest_accuracy_frames": _frame_rows(sorted_indices[:5]),
+        "highest_accuracy_frames": _frame_rows(list(reversed(sorted_indices[-5:]))),
+        "best_frame_accuracy": None if framewise_best_accuracy is None else float(framewise_best_accuracy),
+        "mean_frame_accuracy": None if framewise_mean_accuracy is None else float(framewise_mean_accuracy),
+        "simple_majority_vote_accuracy_gt_strict": float(
+            simple_majority_correct_strict.float().mean().item()
+        ),
+        "simple_majority_vote_accuracy_gt_tie_correct": float(
+            simple_majority_correct_tie_ok.float().mean().item()
+        ),
+        "final_vs_simple_majority_agreement": float(
+            (final_bits == simple_majority_bits).float().mean().item()
+        ),
+        "bit_correct_fraction_stats": _summary_from_float_values(bit_correct_fraction_values),
+        "fraction_bits_correct_in_all_frames": float((bit_correct_fraction >= 1.0).float().mean().item()),
+        "fraction_bits_wrong_in_all_frames": float((bit_correct_fraction <= 0.0).float().mean().item()),
+        "fraction_bits_mixed_across_frames": float(
+            ((bit_correct_fraction > 0.0) & (bit_correct_fraction < 1.0)).float().mean().item()
+        ),
+        "accuracy_confidence_pearson": _pearson_from_float_values(
+            accuracy_by_frame,
+            confidence_by_frame,
+        ),
+        "aggregate_accuracy": {
+            "avg_accuracy": None if avg_accuracy is None else float(avg_accuracy),
+            "bayes_accuracy": None if bayes_accuracy is None else float(bayes_accuracy),
+            "latent_accuracy": None if latent_accuracy is None else float(latent_accuracy),
+            "fused_accuracy": None if fused_accuracy is None else float(fused_accuracy),
+        },
+        "aggregate_gain": {
+            "fused_minus_mean_frame_accuracy": None
+            if fused_accuracy is None or framewise_mean_accuracy is None
+            else float(fused_accuracy - framewise_mean_accuracy),
+            "fused_minus_best_frame_accuracy": None
+            if fused_accuracy is None or framewise_best_accuracy is None
+            else float(fused_accuracy - framewise_best_accuracy),
+            "bayes_minus_avg_accuracy": None
+            if bayes_accuracy is None or avg_accuracy is None
+            else float(bayes_accuracy - avg_accuracy),
+        },
+    }
+
+
+def _video_frame_index_to_wan_latent_t(frame_index: int) -> int:
+    if int(frame_index) <= 0:
+        return 0
+    return 1 + ((int(frame_index) - 1) // 4)
+
+
+def _compute_shuffle_nonce_alignment_diagnostic(attack_prepare_diagnostic, framewise_latent_diagnostic):
+    if not isinstance(attack_prepare_diagnostic, dict):
+        return {
+            "enabled": False,
+            "reason": "missing_attack_prepare_diagnostic",
+        }
+    meta_path = attack_prepare_diagnostic.get("path")
+    if not meta_path:
+        return {
+            "enabled": False,
+            "reason": "missing_attack_prepare_path",
+        }
+    try:
+        attack_meta = json.loads(Path(meta_path).read_text(encoding="utf-8"))
+    except Exception as exc:
+        return {
+            "enabled": False,
+            "reason": f"failed_to_read_attack_prepare_meta:{exc!r}",
+            "path": str(meta_path),
+        }
+
+    permutation = attack_meta.get("permutation")
+    if not isinstance(permutation, list) or not permutation:
+        return {
+            "enabled": False,
+            "reason": "missing_permutation",
+            "path": str(meta_path),
+        }
+    if not isinstance(framewise_latent_diagnostic, dict) or not framewise_latent_diagnostic.get("enabled"):
+        return {
+            "enabled": False,
+            "reason": "missing_framewise_latent_diagnostic",
+            "path": str(meta_path),
+        }
+
+    frame_accuracies = framewise_latent_diagnostic.get("accuracy_by_latent_frame_excluding_first") or []
+    frame_confidences = framewise_latent_diagnostic.get("mean_confidence_by_latent_frame_excluding_first") or []
+    latent_count = min(
+        int(framewise_latent_diagnostic.get("frame_count_excluding_first_latent") or 0),
+        len(frame_accuracies),
+    )
+    if latent_count <= 0:
+        return {
+            "enabled": False,
+            "reason": "empty_framewise_latent_diagnostic",
+            "path": str(meta_path),
+        }
+
+    rows = []
+    majority_match_flags = []
+    correct_nonce_fractions = []
+    majority_purities = []
+    abs_majority_offsets = []
+    accuracy_by_group = []
+    confidence_by_group = []
+
+    for observed_latent_t in range(1, latent_count + 1):
+        start_pos = 1 + 4 * (observed_latent_t - 1)
+        end_pos = min(1 + 4 * observed_latent_t, len(permutation))
+        observed_positions = list(range(start_pos, end_pos))
+        original_frame_indices = [
+            int(permutation[pos])
+            for pos in observed_positions
+            if 0 <= pos < len(permutation)
+        ]
+        original_latent_ts = [
+            _video_frame_index_to_wan_latent_t(index)
+            for index in original_frame_indices
+        ]
+        counts = {}
+        for latent_t in original_latent_ts:
+            counts[int(latent_t)] = counts.get(int(latent_t), 0) + 1
+
+        if counts:
+            majority_original_latent_t, majority_count = max(
+                counts.items(),
+                key=lambda item: (item[1], -abs(int(item[0]) - observed_latent_t)),
+            )
+            correct_count = int(counts.get(observed_latent_t, 0))
+            majority_purity = float(majority_count / len(original_latent_ts))
+            correct_fraction = float(correct_count / len(original_latent_ts))
+            majority_match = bool(int(majority_original_latent_t) == int(observed_latent_t))
+            abs_offset = abs(int(majority_original_latent_t) - int(observed_latent_t))
+        else:
+            majority_original_latent_t = None
+            majority_purity = None
+            correct_fraction = None
+            majority_match = False
+            abs_offset = None
+
+        frame_idx = observed_latent_t - 1
+        frame_accuracy = float(frame_accuracies[frame_idx])
+        frame_confidence = (
+            None
+            if frame_idx >= len(frame_confidences)
+            else float(frame_confidences[frame_idx])
+        )
+        rows.append(
+            {
+                "observed_latent_t": int(observed_latent_t),
+                "observed_video_position_start": int(start_pos),
+                "observed_video_position_end_exclusive": int(end_pos),
+                "original_frame_indices": original_frame_indices,
+                "original_latent_t_counts": {str(key): int(value) for key, value in sorted(counts.items())},
+                "majority_original_latent_t": None
+                if majority_original_latent_t is None
+                else int(majority_original_latent_t),
+                "majority_nonce_matches_observed": bool(majority_match),
+                "correct_nonce_video_frame_fraction": correct_fraction,
+                "majority_purity": majority_purity,
+                "abs_majority_t_offset": None if abs_offset is None else int(abs_offset),
+                "frame_accuracy": frame_accuracy,
+                "frame_mean_confidence": frame_confidence,
+            }
+        )
+
+        majority_match_flags.append(1.0 if majority_match else 0.0)
+        correct_nonce_fractions.append(correct_fraction)
+        majority_purities.append(majority_purity)
+        abs_majority_offsets.append(None if abs_offset is None else float(abs_offset))
+        accuracy_by_group.append(frame_accuracy)
+        confidence_by_group.append(frame_confidence)
+
+    matched_accuracies = [
+        row["frame_accuracy"]
+        for row in rows
+        if row["majority_nonce_matches_observed"]
+    ]
+    mismatched_accuracies = [
+        row["frame_accuracy"]
+        for row in rows
+        if not row["majority_nonce_matches_observed"]
+    ]
+
+    return {
+        "enabled": True,
+        "diagnostic_version": 1,
+        "scope": (
+            "Approximate mapping from shuffled video-frame positions to Wan latent time groups. "
+            "A nonce is treated as aligned when the majority original latent group equals the observed latent t."
+        ),
+        "path": str(meta_path),
+        "video_frame_to_latent_t_rule": "t=0 for frame 0, else t=1+floor((frame_index-1)/4)",
+        "observed_latent_group_count": int(len(rows)),
+        "majority_nonce_match_ratio": _safe_mean(majority_match_flags),
+        "mean_correct_nonce_video_frame_fraction": _safe_mean(correct_nonce_fractions),
+        "mean_majority_purity": _safe_mean(majority_purities),
+        "mean_abs_majority_t_offset": _safe_mean(abs_majority_offsets),
+        "mean_frame_accuracy_when_majority_nonce_matches": _safe_mean(matched_accuracies),
+        "mean_frame_accuracy_when_majority_nonce_mismatches": _safe_mean(mismatched_accuracies),
+        "frame_accuracy_correlation_with_correct_nonce_fraction": _pearson_from_float_values(
+            accuracy_by_group,
+            correct_nonce_fractions,
+        ),
+        "frame_accuracy_correlation_with_majority_purity": _pearson_from_float_values(
+            accuracy_by_group,
+            majority_purities,
+        ),
+        "frame_accuracy_correlation_with_abs_majority_t_offset": _pearson_from_float_values(
+            accuracy_by_group,
+            abs_majority_offsets,
+        ),
+        "frame_confidence_correlation_with_correct_nonce_fraction": _pearson_from_float_values(
+            confidence_by_group,
+            correct_nonce_fractions,
+        ),
+        "groups": rows,
+    }
+
+
 def _save_bits_tensor(bits_tensor, output_path):
     ensure_dir(Path(output_path).parent)
     flat_bits = bits_tensor.detach().to(torch.uint8).view(-1).cpu().tolist()
@@ -1097,6 +1480,40 @@ def extract(args, key=None, sample_name=None, video_path=None, image_path=None, 
                 )
                 first_frame_reference_meta["payload_accuracy_compare_bits"] = compare_len
 
+        attack_prepare_diagnostic = _load_attack_prepare_diagnostic(sample_paths)
+        framewise_latent_diagnostic = _compute_framewise_latent_diagnostics(
+            framewise_bits=framewise_bits,
+            framewise_confidence=framewise_confidence,
+            gt_bits=gt_bits,
+            final_bits_flat=fused_bits_flat,
+            avg_accuracy=avg_accuracy,
+            bayes_accuracy=bayes_accuracy,
+            latent_accuracy=latent_accuracy,
+            fused_accuracy=fused_accuracy,
+        )
+        shuffle_nonce_alignment_diagnostic = _compute_shuffle_nonce_alignment_diagnostic(
+            attack_prepare_diagnostic,
+            framewise_latent_diagnostic,
+        )
+        no_unified_temporal_diagnostic = {
+            "enabled": bool(
+                attack_prepare_diagnostic is not None
+                and attack_prepare_diagnostic.get("ablation") == "no_unified_temporal_module"
+            ),
+            "purpose": (
+                "Diagnose why watermark accuracy can remain high without the unified temporal "
+                "recovery module."
+            ),
+            "interpretation_hint": (
+                "If framewise mean accuracy is already high, the shuffled frames still carry "
+                "detectable watermark bias individually. If fused accuracy is much higher than "
+                "mean frame accuracy, the result is mainly from multi-frame aggregation."
+            ),
+            "attack_prepare": attack_prepare_diagnostic,
+            "framewise_latent": framewise_latent_diagnostic,
+            "shuffle_nonce_alignment": shuffle_nonce_alignment_diagnostic,
+        }
+
         report = {
             "sample_stem": None if sample_paths is None else sample_paths["stem"],
             "prompt": prompt,
@@ -1136,6 +1553,9 @@ def extract(args, key=None, sample_name=None, video_path=None, image_path=None, 
             "videoseal_switch_meta": videoseal_switch_meta,
             "chunkyseal_accuracy": chunky_accuracy,
             "fused_accuracy": fused_accuracy,
+            "no_unified_temporal_diagnostic": no_unified_temporal_diagnostic,
+            "framewise_latent_diagnostic": framewise_latent_diagnostic,
+            "shuffle_nonce_alignment_diagnostic": shuffle_nonce_alignment_diagnostic,
         }
 
         if sample_paths is not None:
@@ -1218,5 +1638,3 @@ def extract_batch(args, limit=None):
     write_json(summary, get_experiment_root(args) / "batch_extract_summary.json")
 
     return results
-
-

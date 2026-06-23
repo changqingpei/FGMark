@@ -32,9 +32,17 @@ def make_records(frames):
 
 
 def fully_shuffle_records(records, seed):
+    if len(records) <= 1:
+        shuffled = records.copy()
+        for shuffled_pos, record in enumerate(shuffled):
+            record['shuffled_pos'] = shuffled_pos
+        return shuffled
+
     rng = random.Random(seed)
-    shuffled = records.copy()
-    rng.shuffle(shuffled)
+    first = records[0]
+    tail = records[1:].copy()
+    rng.shuffle(tail)
+    shuffled = [first] + tail
     for shuffled_pos, record in enumerate(shuffled):
         record['shuffled_pos'] = shuffled_pos
     return shuffled

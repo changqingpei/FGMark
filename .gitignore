@@ -120,6 +120,8 @@ _code_package_tmp/
 /wanMark/inverse_scheduler.py
 /wanMark/monitor_formal_eval.py
 /wanMark/run_t2v_clean_uniform40.sh
+/wanMark/run_*.sh
+/scripts/draw_*.py
 
 # Test, smoke, and temporary Python scripts.
 test.py
@@ -164,3 +166,4 @@ temp_*.py
 /wanMark/temporal_recovery/models/
 /wanMark/secret_key.txt
 /wanMark/watermark_flat.txt
+/videoSeal/

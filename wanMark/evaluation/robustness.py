@@ -23,7 +23,6 @@ from wanMark.temporal_recovery.adapter import (
     release_fg_cached_models,
     run_fg_delete_simulation,
     run_fg_full_shuffle_reorder,
-    run_fg_full_shuffle_reorder_with_videoseal_locator,
     run_fg_insert_simulation,
 )
 from wanMark.cli import build_parser
@@ -153,10 +152,9 @@ def _build_wan_args(mode: str, root_dir: Path, cli_args) -> Any:
     args.video_fps = cli_args.video_fps
 
     args.use_chunkyseal = False
-    task_type = str(getattr(cli_args, "task_type", "i2v")).lower()
-    # I2V needs the VideoSeal first-frame locator for temporal reorder attacks.
-    # Keep T2V forcibly disabled because it has no conditioning first frame.
-    args.use_first_frame_reference = task_type == "i2v"
+    # Full-frame shuffle now keeps the conditioning first frame fixed, so I2V
+    # no longer needs a VideoSeal-embedded first-frame locator by default.
+    args.use_first_frame_reference = bool(getattr(cli_args, "enable_first_frame_reference", False))
     args.first_frame_model_name = cli_args.first_frame_model_name
     args.videoseal_repo = cli_args.videoseal_repo
     args.first_frame_bits = cli_args.first_frame_bits
@@ -1016,42 +1014,27 @@ def _prepare_temporal_attack(
         delete_ratio = float(cli_args.fg_delete_count) / max(source_frame_count, 1)
 
         if attack_name == "full_frame_shuffle":
-            use_videoseal_locator = str(getattr(cli_args, "task_type", "i2v")).lower() != "t2v"
-            if use_videoseal_locator:
-                fg_result = run_fg_full_shuffle_reorder_with_videoseal_locator(
-                    **fg_common,
-                    output_dir=fg_output_dir,
-                    videoseal_repo=cli_args.videoseal_repo,
-                    first_frame_model_name=cli_args.first_frame_model_name,
-                    first_frame_bits=cli_args.first_frame_bits,
-                    first_frame_payload_path=base_sample_dir / "first_frame_payload_bits.txt",
-                    key_bytes=_load_key_bytes(base_sample_dir / "key.txt"),
-                    seed=cli_args.seed + sample_index,
-                    pair_mode=cli_args.fg_reorder_pair_mode,
-                    visual_knn_neighbors=cli_args.fg_visual_knn_neighbors,
-                    visual_feature_size=cli_args.fg_visual_feature_size,
-                    adjacency_uncertainty_weight=cli_args.fg_adjacency_uncertainty_weight,
-                    two_opt_passes=cli_args.fg_two_opt_passes,
-                    first_frame_locator_threshold=cli_args.first_frame_locator_threshold,
-                    first_frame_locator_margin=cli_args.first_frame_locator_margin,
-                    first_frame_locator_score_threshold=cli_args.first_frame_locator_score_threshold,
-                )
-            else:
-                fg_result = run_fg_full_shuffle_reorder(
-                    **fg_common,
-                    output_dir=fg_output_dir,
-                    seed=cli_args.seed + sample_index,
-                    pair_mode=cli_args.fg_reorder_pair_mode,
-                    visual_knn_neighbors=cli_args.fg_visual_knn_neighbors,
-                    visual_feature_size=cli_args.fg_visual_feature_size,
-                    adjacency_uncertainty_weight=cli_args.fg_adjacency_uncertainty_weight,
-                    two_opt_passes=cli_args.fg_two_opt_passes,
-                )
+            use_fixed_first_frame = str(getattr(cli_args, "task_type", "i2v")).lower() != "t2v"
+            fg_result = run_fg_full_shuffle_reorder(
+                **fg_common,
+                output_dir=fg_output_dir,
+                seed=cli_args.seed + sample_index,
+                pair_mode=cli_args.fg_reorder_pair_mode,
+                visual_knn_neighbors=cli_args.fg_visual_knn_neighbors,
+                visual_feature_size=cli_args.fg_visual_feature_size,
+                adjacency_uncertainty_weight=cli_args.fg_adjacency_uncertainty_weight,
+                two_opt_passes=cli_args.fg_two_opt_passes,
+                fix_first_frame=use_fixed_first_frame,
+                enable_first_frame_anchor=use_fixed_first_frame,
+            )
             _copy_fg_video(fg_result["raw_video_path"], attack_sample_dir / "video_attacked_raw.mp4")
             _copy_fg_video(fg_result["processed_video_path"], attacked_video_path)
             frame_pad_meta = _pad_video_to_wan_i2v_length(attacked_video_path)
             summary = fg_result["summary"]
-            locator_summary = (summary.get("summary", {}) or {}).get("videoseal_locator", {}) or {}
+            summary_body = summary.get("summary", {}) or {}
+            has_tail_recovery = bool(summary_body.get("tail_only_recovery"))
+            first_frame_anchor = summary_body.get("first_frame_anchor", {}) or {}
+            first_frame_anchor_selected_start = first_frame_anchor.get("selected_start") or {}
             meta = {
                 "attack_category": "temporal",
                 "attack_name": attack_name,
@@ -1062,6 +1045,9 @@ def _prepare_temporal_attack(
                 "fg_processed_video_path": str(fg_result["processed_video_path"]),
                 "fg_raw_video_path": str(fg_result["raw_video_path"]),
                 "fg_oracle_video_path": str(fg_result.get("oracle_video_path")) if fg_result.get("oracle_video_path") else None,
+                "fixed_first_frame": summary.get("summary", {}).get("fixed_first_frame"),
+                "tail_only_recovery": summary.get("summary", {}).get("tail_only_recovery"),
+                "num_recovery_frames": summary.get("summary", {}).get("num_recovery_frames"),
                 "no_reorder_probability": summary.get("summary", {}).get("reorder_detection", {}).get("no_reorder_probability"),
                 "reorder_attack_probability": summary.get("summary", {}).get("reorder_detection", {}).get("reorder_attack_probability"),
                 "should_apply_reordering": summary.get("summary", {}).get("reorder_detection", {}).get("should_apply_reordering"),
@@ -1073,15 +1059,29 @@ def _prepare_temporal_attack(
                 "oracle_exact_match_ratio": summary.get("summary", {}).get("oracle_best_orientation", {}).get("exact_match_ratio"),
                 "oracle_pairwise_order_accuracy": summary.get("summary", {}).get("oracle_best_orientation", {}).get("pairwise_order_accuracy"),
                 "oracle_used_full_reversal": summary.get("summary", {}).get("oracle_used_full_reversal"),
-                "videoseal_locator_enabled": use_videoseal_locator,
-                "videoseal_locator_selected_frame_index": locator_summary.get("selected_frame_index") if use_videoseal_locator else None,
-                "videoseal_locator_meta": locator_summary.get("locator_meta") if use_videoseal_locator else None,
-                "videoseal_constrained_exact_match_ratio": None
-                if (not use_videoseal_locator) or locator_summary.get("constrained_summary") is None
-                else locator_summary["constrained_summary"].get("exact_match_ratio"),
-                "videoseal_constrained_pairwise_order_accuracy": None
-                if (not use_videoseal_locator) or locator_summary.get("constrained_summary") is None
-                else locator_summary["constrained_summary"].get("pairwise_order_accuracy"),
+                "oracle_used_tail_reversal": summary.get("summary", {}).get("oracle_used_tail_reversal"),
+                "pre_anchor_tail_heuristic_exact_match_ratio": summary_body.get("pre_anchor_tail_heuristic_orientation", {}).get("exact_match_ratio") if has_tail_recovery else None,
+                "pre_anchor_tail_heuristic_pairwise_order_accuracy": summary_body.get("pre_anchor_tail_heuristic_orientation", {}).get("pairwise_order_accuracy") if has_tail_recovery else None,
+                "tail_heuristic_exact_match_ratio": summary_body.get("tail_heuristic_orientation", {}).get("exact_match_ratio") if has_tail_recovery else None,
+                "tail_heuristic_pairwise_order_accuracy": summary_body.get("tail_heuristic_orientation", {}).get("pairwise_order_accuracy") if has_tail_recovery else None,
+                "tail_oracle_exact_match_ratio": summary_body.get("tail_oracle_best_orientation", {}).get("exact_match_ratio") if has_tail_recovery else None,
+                "tail_oracle_pairwise_order_accuracy": summary_body.get("tail_oracle_best_orientation", {}).get("pairwise_order_accuracy") if has_tail_recovery else None,
+                "first_frame_anchor_enabled": first_frame_anchor.get("enabled"),
+                "first_frame_anchor_applied": first_frame_anchor.get("applied"),
+                "first_frame_anchor_selected_orientation": first_frame_anchor.get("selected_orientation"),
+                "first_frame_anchor_selected_rotation": first_frame_anchor.get("selected_rotation"),
+                "first_frame_anchor_selected_start_original_idx": first_frame_anchor_selected_start.get("original_idx"),
+                "first_frame_anchor_selected_start_shuffled_pos": first_frame_anchor_selected_start.get("shuffled_pos"),
+                "first_frame_anchor_selected_total_score": first_frame_anchor.get("selected_total_score"),
+                "first_frame_anchor_selected_anchor_cost": first_frame_anchor.get("selected_anchor_cost"),
+                "first_frame_anchor_selected_tail_mean_path_cost": first_frame_anchor.get("selected_tail_mean_path_cost"),
+                "first_frame_anchor_direction_endpoint_choice": first_frame_anchor.get("direction_endpoint_choice"),
+                "first_frame_anchor_direction_endpoint_anchor_margin": first_frame_anchor.get("direction_endpoint_anchor_margin"),
+                "videoseal_locator_enabled": False,
+                "videoseal_locator_selected_frame_index": None,
+                "videoseal_locator_meta": None,
+                "videoseal_constrained_exact_match_ratio": None,
+                "videoseal_constrained_pairwise_order_accuracy": None,
                 "frame_pad_meta": frame_pad_meta,
             }
             write_json(meta, meta_path)
@@ -1259,6 +1259,30 @@ def _build_temporal_attack_summary(attack_root: Path, attack_name: str, sample_n
                     for item in base_summary["samples"]
                 ]
             ),
+            "average_pre_anchor_tail_heuristic_exact_match_ratio": _mean(
+                [
+                    (item.get("attack_prepare_meta") or {}).get("pre_anchor_tail_heuristic_exact_match_ratio")
+                    for item in base_summary["samples"]
+                ]
+            ),
+            "average_pre_anchor_tail_heuristic_pairwise_order_accuracy": _mean(
+                [
+                    (item.get("attack_prepare_meta") or {}).get("pre_anchor_tail_heuristic_pairwise_order_accuracy")
+                    for item in base_summary["samples"]
+                ]
+            ),
+            "average_tail_heuristic_exact_match_ratio": _mean(
+                [
+                    (item.get("attack_prepare_meta") or {}).get("tail_heuristic_exact_match_ratio")
+                    for item in base_summary["samples"]
+                ]
+            ),
+            "average_tail_heuristic_pairwise_order_accuracy": _mean(
+                [
+                    (item.get("attack_prepare_meta") or {}).get("tail_heuristic_pairwise_order_accuracy")
+                    for item in base_summary["samples"]
+                ]
+            ),
             "average_oracle_exact_match_ratio": _mean(
                 [
                     (item.get("attack_prepare_meta") or {}).get("oracle_exact_match_ratio")
@@ -1271,10 +1295,65 @@ def _build_temporal_attack_summary(attack_root: Path, attack_name: str, sample_n
                     for item in base_summary["samples"]
                 ]
             ),
+            "average_tail_oracle_exact_match_ratio": _mean(
+                [
+                    (item.get("attack_prepare_meta") or {}).get("tail_oracle_exact_match_ratio")
+                    for item in base_summary["samples"]
+                ]
+            ),
+            "average_tail_oracle_pairwise_order_accuracy": _mean(
+                [
+                    (item.get("attack_prepare_meta") or {}).get("tail_oracle_pairwise_order_accuracy")
+                    for item in base_summary["samples"]
+                ]
+            ),
             "oracle_reversal_only_count": sum(
                 1
                 for item in base_summary["samples"]
                 if bool((item.get("attack_prepare_meta") or {}).get("oracle_used_full_reversal"))
+            ),
+            "tail_oracle_reversal_only_count": sum(
+                1
+                for item in base_summary["samples"]
+                if bool((item.get("attack_prepare_meta") or {}).get("oracle_used_tail_reversal"))
+            ),
+            "first_frame_anchor_enabled_count": sum(
+                1
+                for item in base_summary["samples"]
+                if bool((item.get("attack_prepare_meta") or {}).get("first_frame_anchor_enabled"))
+            ),
+            "first_frame_anchor_applied_count": sum(
+                1
+                for item in base_summary["samples"]
+                if bool((item.get("attack_prepare_meta") or {}).get("first_frame_anchor_applied"))
+            ),
+            "first_frame_anchor_reverse_selected_count": sum(
+                1
+                for item in base_summary["samples"]
+                if (item.get("attack_prepare_meta") or {}).get("first_frame_anchor_selected_orientation") == "reverse"
+            ),
+            "first_frame_anchor_nonzero_rotation_count": sum(
+                1
+                for item in base_summary["samples"]
+                if int((item.get("attack_prepare_meta") or {}).get("first_frame_anchor_selected_rotation") or 0) != 0
+            ),
+            "average_first_frame_anchor_selected_total_score": _mean(
+                [
+                    (item.get("attack_prepare_meta") or {}).get("first_frame_anchor_selected_total_score")
+                    for item in base_summary["samples"]
+                ]
+            ),
+            "average_first_frame_anchor_selected_anchor_cost": _mean(
+                [
+                    (item.get("attack_prepare_meta") or {}).get("first_frame_anchor_selected_anchor_cost")
+                    for item in base_summary["samples"]
+                ]
+            ),
+            "average_first_frame_anchor_selected_tail_mean_path_cost": _mean(
+                [
+                    (item.get("attack_prepare_meta") or {}).get("first_frame_anchor_selected_tail_mean_path_cost")
+                    for item in base_summary["samples"]
+                ]
             ),
             "videoseal_locator_selected_count": sum(
                 1
@@ -1681,7 +1760,7 @@ def parse_args():
     parser.add_argument("--fg-cfg", default="/root/autodl-tmp/Wan2.2/wanMark/temporal_recovery/config/eval/spring-M.json", type=Path)
     parser.add_argument(
         "--fg-checkpoint",
-        default="/root/autodl-tmp/Wan2.2/wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth",
+        default=Path("/root/autodl-tmp/Wan2.2/wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth"),
         type=Path,
     )
     parser.add_argument("--fg-device", default=None, type=str)
