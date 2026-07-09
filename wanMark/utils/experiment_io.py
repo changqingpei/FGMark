@@ -125,10 +125,6 @@ def build_sample_paths(args, sample_stem):
         "key_path": sample_dir / "key.txt",
         "watermark_path": watermark_path,
         "watermark_capacity_mode": watermark_mode,
-        "conditioning_image_path": sample_dir / "first_frame_chunkyseal.png",
-        "first_frame_image_path": sample_dir / "first_frame_videoseal.png",
-        "first_frame_payload_path": sample_dir / "first_frame_payload_bits.txt",
-        "first_frame_reference_bits_path": sample_dir / "first_frame_reference_bits.txt",
         "manifest_path": sample_dir / "manifest.json",
         "extract_report_path": sample_dir / "extract_report.json",
         "attacked_video_path": sample_dir / "video_attacked.mp4",
@@ -136,9 +132,6 @@ def build_sample_paths(args, sample_stem):
         "bayes_bits_path": sample_dir / "bayes_extracted_bits.txt",
         "latent_bits_path": sample_dir / "latent_extracted_bits.txt",
         "fused_bits_path": sample_dir / "fused_extracted_bits.txt",
-        "chunkyseal_bits_path": sample_dir / "chunkyseal_extracted_bits.txt",
-        "first_frame_detected_payload_path": sample_dir / "first_frame_detected_payload_bits.txt",
-        "first_frame_detected_reference_bits_path": sample_dir / "first_frame_detected_reference_bits.txt",
     }
 
 

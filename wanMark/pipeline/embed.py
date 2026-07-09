@@ -9,12 +9,6 @@ import torch
 from diffusers import WanImageToVideoPipeline, WanPipeline
 from diffusers.utils import export_to_video, load_image
 
-from wanMark.watermark.videoseal_bridge import (
-    embed_chunkyseal_on_image,
-    embed_first_frame_message_on_image,
-    release_chunkyseal_model,
-    release_first_frame_model,
-)
 from wanMark.utils.experiment_io import (
     VIDEO_SUFFIXES,
     build_sample_paths,
@@ -27,7 +21,6 @@ from wanMark.utils.experiment_io import (
     resolve_prompt,
     write_json,
 )
-from wanMark.watermark.first_frame_reference import pack_first_frame_locator_payload
 from wanMark.watermark.latent_codec import (
     WanVideoMask,
     generate_grouped_random_watermark,
@@ -218,14 +211,6 @@ def _load_embed_pipe(args):
     return pipe
 
 
-def _use_chunkyseal(args):
-    return (not is_t2v_task(args)) and bool(get_arg(args, "use_chunkyseal", False))
-
-
-def _use_first_frame_reference(args):
-    return (not is_t2v_task(args)) and bool(get_arg(args, "use_first_frame_reference", False))
-
-
 def _save_key(key_bytes, output_path):
     ensure_dir(Path(output_path).parent)
     with open(output_path, "w") as f:
@@ -289,10 +274,6 @@ def embed_single_sample(
     video_path,
     key,
     watermark,
-    conditioning_image_path=None,
-    first_frame_image_path=None,
-    first_frame_payload_path=None,
-    first_frame_reference_bits_path=None,
     sample_stem=None,
 ):
     device = get_arg(args, "device")
@@ -305,46 +286,6 @@ def embed_single_sample(
             target_width=width,
             target_height=height,
         )
-
-    chunkyseal_meta = None
-    if _use_chunkyseal(args):
-        image, chunkyseal_meta = embed_chunkyseal_on_image(
-            args=args,
-            image=image,
-            watermark=watermark,
-        )
-        release_chunkyseal_model(args)
-        if conditioning_image_path is not None:
-            ensure_dir(Path(conditioning_image_path).parent)
-            image.save(conditioning_image_path)
-
-    first_frame_reference_meta = None
-    if _use_first_frame_reference(args):
-        payload_bits, payload_meta = pack_first_frame_locator_payload(
-            key_bytes=key,
-            payload_bits=int(get_arg(args, "first_frame_bits", 256)),
-        )
-        image, first_frame_embed_meta = embed_first_frame_message_on_image(
-            args=args,
-            image=image,
-            bits=payload_bits,
-        )
-        release_first_frame_model(args)
-        if first_frame_image_path is not None:
-            ensure_dir(Path(first_frame_image_path).parent)
-            image.save(first_frame_image_path)
-        if first_frame_payload_path is not None:
-            _save_bits(payload_bits, first_frame_payload_path)
-        if first_frame_reference_bits_path is not None:
-            _save_bits(payload_bits, first_frame_reference_bits_path)
-        first_frame_reference_meta = {
-            "type": payload_meta["type"],
-            "reference_bits": 0,
-            "locator_bits": int(payload_meta["locator_bits"]),
-            "payload_bits": int(payload_bits.numel()),
-            "payload_meta": payload_meta,
-            "embed_meta": first_frame_embed_meta,
-        }
 
     latent_watermark_mode = get_arg(args, "latent_watermark_mode", "watermarked")
     latents = None
@@ -401,8 +342,6 @@ def embed_single_sample(
     ensure_dir(Path(video_path).parent)
     export_to_video(output, str(video_path), fps=fps, quality=10)
     return {
-        "chunkyseal_meta": chunkyseal_meta,
-        "first_frame_reference_meta": first_frame_reference_meta,
         "latent_watermark_mode": latent_watermark_mode,
         "generation_seed": generation_seed,
     }
@@ -476,10 +415,6 @@ def embed_batch(args, limit=None, overwrite=False):
                 video_path=video_path,
                 key=key,
                 watermark=watermark,
-                conditioning_image_path=sample_paths["conditioning_image_path"],
-                first_frame_image_path=sample_paths["first_frame_image_path"],
-                first_frame_payload_path=sample_paths["first_frame_payload_path"],
-                first_frame_reference_bits_path=sample_paths["first_frame_reference_bits_path"],
                 sample_stem=stem,
             )
             ensure_dir(sample_paths["sample_dir"])
@@ -489,20 +424,12 @@ def embed_batch(args, limit=None, overwrite=False):
                     "sample_stem": stem,
                     "prompt": prompt,
                     "image_path": str(sample["image_path"]),
-                    "conditioning_image_path": str(sample_paths["conditioning_image_path"]) if _use_chunkyseal(args) else None,
                     "video_path": str(video_path),
                     "key_path": str(key_path),
                     "watermark_path": str(watermark_path),
                     "watermark_bits": len(flatten_watermark_bits(watermark)),
                     "latent_watermark_mode": embed_info.get("latent_watermark_mode"),
                     "generation_seed": embed_info.get("generation_seed"),
-                    "chunkyseal_enabled": _use_chunkyseal(args),
-                    "chunkyseal_meta": embed_info.get("chunkyseal_meta"),
-                    "first_frame_reference_enabled": _use_first_frame_reference(args),
-                    "first_frame_image_path": str(sample_paths["first_frame_image_path"]) if _use_first_frame_reference(args) else None,
-                    "first_frame_payload_path": str(sample_paths["first_frame_payload_path"]) if _use_first_frame_reference(args) else None,
-                    "first_frame_reference_bits_path": str(sample_paths["first_frame_reference_bits_path"]) if _use_first_frame_reference(args) else None,
-                    "first_frame_reference_meta": embed_info.get("first_frame_reference_meta"),
                 },
                 sample_paths["manifest_path"],
             )
@@ -511,8 +438,6 @@ def embed_batch(args, limit=None, overwrite=False):
                     "stem": stem,
                     "video_path": str(video_path),
                     "status": "generated",
-                    "chunkyseal_meta": embed_info.get("chunkyseal_meta"),
-                    "first_frame_reference_meta": embed_info.get("first_frame_reference_meta"),
                     "latent_watermark_mode": embed_info.get("latent_watermark_mode"),
                     "generation_seed": embed_info.get("generation_seed"),
                 }
@@ -561,10 +486,6 @@ def embed(args, key=None):
             video_path=video_path,
             key=key,
             watermark=watermark,
-            conditioning_image_path=sample_config.get("conditioning_image_path"),
-            first_frame_image_path=sample_config.get("first_frame_image_path"),
-            first_frame_payload_path=sample_config.get("first_frame_payload_path"),
-            first_frame_reference_bits_path=sample_config.get("first_frame_reference_bits_path"),
             sample_stem=sample_config["sample_stem"],
         )
     finally:
@@ -578,20 +499,12 @@ def embed(args, key=None):
                 "sample_stem": sample_config["sample_stem"],
                 "prompt": prompt,
                 "image_path": str(image_path),
-                "conditioning_image_path": str(sample_config["conditioning_image_path"]) if _use_chunkyseal(args) else None,
                 "video_path": str(video_path),
                 "key_path": str(key_path),
                 "watermark_path": str(watermark_path),
                 "watermark_bits": len(flatten_watermark_bits(watermark)),
                 "latent_watermark_mode": embed_info.get("latent_watermark_mode"),
                 "generation_seed": embed_info.get("generation_seed"),
-                "chunkyseal_enabled": _use_chunkyseal(args),
-                "chunkyseal_meta": embed_info.get("chunkyseal_meta"),
-                "first_frame_reference_enabled": _use_first_frame_reference(args),
-                "first_frame_image_path": str(sample_config["first_frame_image_path"]) if sample_config.get("first_frame_image_path") and _use_first_frame_reference(args) else None,
-                "first_frame_payload_path": str(sample_config["first_frame_payload_path"]) if sample_config.get("first_frame_payload_path") and _use_first_frame_reference(args) else None,
-                "first_frame_reference_bits_path": str(sample_config["first_frame_reference_bits_path"]) if sample_config.get("first_frame_reference_bits_path") and _use_first_frame_reference(args) else None,
-                "first_frame_reference_meta": embed_info.get("first_frame_reference_meta"),
             },
             sample_config["manifest_path"],
         )
@@ -603,9 +516,6 @@ def embed(args, key=None):
         "watermark_path": str(watermark_path),
         "latent_watermark_mode": embed_info.get("latent_watermark_mode"),
         "generation_seed": embed_info.get("generation_seed"),
-        "chunkyseal_meta": embed_info.get("chunkyseal_meta"),
-        "first_frame_reference_meta": embed_info.get("first_frame_reference_meta"),
-        "conditioning_image_path": str(sample_config["conditioning_image_path"]) if sample_config.get("conditioning_image_path") else None,
         "manifest_path": str(sample_config["manifest_path"]) if sample_config.get("manifest_path") else None,
     }
 

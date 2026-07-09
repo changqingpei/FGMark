@@ -150,8 +150,6 @@ def _prepare_clean_generation(args, clean_root: Path) -> list[str]:
     clean_args = _build_wan_args("embed_batch", clean_root, args)
     clean_args.experiment_root_dir = str(clean_root)
     clean_args.latent_watermark_mode = "clean"
-    clean_args.use_first_frame_reference = False
-    clean_args.use_chunkyseal = False
     clean_args.overwrite_outputs = False
 
     sample_names = [
@@ -203,15 +201,11 @@ def parse_args() -> argparse.Namespace:
         type=Path,
     )
     parser.add_argument("--t2v-prompts-per-category", default=10, type=int)
-    parser.add_argument("--enable-first-frame-reference", action="store_true")
     parser.add_argument(
         "--model-id",
         default="/root/autodl-tmp/Wan2.2/Wan2.2-TI2V-5B-Diffusers",
         type=str,
     )
-    parser.add_argument("--videoseal-repo", default="/root/autodl-tmp/Wan2.2/videoSeal", type=str)
-    parser.add_argument("--first-frame-model-name", default="videoseal_1.0", type=str)
-    parser.add_argument("--first-frame-bits", default=256, type=int)
     parser.add_argument("--num-samples", default=200, type=int)
     parser.add_argument("--device", default="cuda:0", type=str)
     parser.add_argument("--fg-device", default="cuda:0", type=str)

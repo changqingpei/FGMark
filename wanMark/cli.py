@@ -9,7 +9,6 @@ DEFAULT_EXPERIMENT_ROOT_DIR = "/root/autodl-tmp/Wan2.2/VBench/vbench2_beta_i2v/d
 DEFAULT_VIDEO_DIR = f"{DEFAULT_EXPERIMENT_ROOT_DIR}/_legacy_videos"
 DEFAULT_KEY_DIR = f"{DEFAULT_EXPERIMENT_ROOT_DIR}/_legacy_keys"
 DEFAULT_WATERMARK_DIR = f"{DEFAULT_EXPERIMENT_ROOT_DIR}/_legacy_watermarks"
-DEFAULT_VIDEOSEAL_REPO = "/root/autodl-tmp/Wan2.2/videoSeal"
 DEFAULT_SINGLE_IMAGE_NAME = "1.png"
 DEFAULT_SINGLE_VIDEO_NAME = "i2v_output.mp4"
 DEFAULT_T2V_PROMPT_CATEGORY_DIR = "/root/autodl-tmp/Wan2.2/VBench/prompts/prompts_per_category"
@@ -108,30 +107,6 @@ def build_parser():
     parser.add_argument("--frame_deletion_ratio", default=0.0, type=float)
     parser.add_argument("--frame_deletion_seed", default=None, type=int)
     parser.add_argument("--compression_crf", default=None, type=int)
-    parser.add_argument("--use_chunkyseal", action="store_true")
-    parser.add_argument("--use_first_frame_reference", action="store_true")
-    parser.add_argument("--videoseal_repo", default=DEFAULT_VIDEOSEAL_REPO, type=str)
-    parser.add_argument("--chunkyseal_model_name", default="chunkyseal", type=str)
-    parser.add_argument("--chunkyseal_scaling_w", default=None, type=float)
-    parser.add_argument("--chunkyseal_fusion_bias", default=1.0, type=float)
-    parser.add_argument("--chunkyseal_require_crc", action="store_true")
-    parser.add_argument("--first_frame_model_name", default="videoseal_1.0", type=str)
-    parser.add_argument("--first_frame_bits", default=256, type=int)
-    parser.add_argument("--first_frame_scaling_w", default=None, type=float)
-    parser.add_argument("--first_frame_group_size", default=4, type=int)
-    parser.add_argument("--first_frame_enable_threshold", default=0.9, type=float)
-    parser.add_argument("--first_frame_weight_temperature", default=12.0, type=float)
-    parser.add_argument("--first_frame_low_conf_threshold", default=0.6, type=float)
-    parser.add_argument("--first_frame_reference_conf_threshold", default=0.6, type=float)
-    parser.add_argument("--first_frame_parity_margin", default=0.005, type=float)
-    parser.add_argument("--first_frame_locator_threshold", default=0.83, type=float)
-    parser.add_argument("--first_frame_locator_margin", default=0.05, type=float)
-    parser.add_argument("--first_frame_locator_score_threshold", default=0.66, type=float)
-    parser.add_argument("--first_frame_row_weight", default=12, type=int)
-    parser.add_argument("--first_frame_bp_iterations", default=6, type=int)
-    parser.add_argument("--first_frame_check_weight", default=0.75, type=float)
-    parser.add_argument("--first_frame_llr_scale", default=6.0, type=float)
-    parser.add_argument("--first_frame_syndrome_margin", default=0.02, type=float)
     parser.add_argument("--latent_aggregate_mode", default="bayes", choices=["avg", "bayes"], type=str)
 
     parser.add_argument("--vbench_repo", default="/root/autodl-tmp/Wan2.2/VBench", type=str)
@@ -199,7 +174,6 @@ def run_extract_batch(args):
         f"samples={len(results)}, "
         f"avg_mode_accuracy={mean_or_nan('avg_accuracy'):.6f}, "
         f"bayes_accuracy={mean_or_nan('bayes_accuracy'):.6f}, "
-        f"videoseal_weighted_accuracy={mean_or_nan('videoseal_weighted_accuracy'):.6f}, "
         f"final_accuracy={mean_or_nan('accuracy'):.6f}"
     )
 

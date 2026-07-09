@@ -105,13 +105,6 @@ _code_package_tmp/
 /Makefile
 /LICENSE.txt
 
-# Metadata from the vendored/local VideoSeal dependency that should not be uploaded.
-/videoSeal/.git/
-/videoSeal/.gitignore
-/videoSeal/.gitmodules
-/videoSeal/.pre-commit-config.yaml
-/videoSeal/LICENSE
-/videoSeal/LICENSE.txt
 
 # Historical WanMark utilities not needed for the formal i2v/t2v single_880 and group12x4 runs.
 /wanMark/batch_frame_shuffle_eval.py
@@ -119,6 +112,7 @@ _code_package_tmp/
 /wanMark/generate_clean_t2v_uniform40.py
 /wanMark/inverse_scheduler.py
 /wanMark/monitor_formal_eval.py
+/wanMark/experiments/
 /wanMark/run_t2v_clean_uniform40.sh
 /wanMark/run_*.sh
 /scripts/draw_*.py
@@ -149,7 +143,6 @@ temp_*.py
 /custom_runs/
 /manual_generations/
 /manual_vbench/**/eval_results/
-/videoSeal/outputs/
 /fg/smoke_outputs/
 /fg/test_output_set/
 
@@ -166,4 +159,4 @@ temp_*.py
 /wanMark/temporal_recovery/models/
 /wanMark/secret_key.txt
 /wanMark/watermark_flat.txt
-/videoSeal/
+/video[Ss]eal/

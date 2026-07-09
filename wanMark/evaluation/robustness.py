@@ -151,21 +151,6 @@ def _build_wan_args(mode: str, root_dir: Path, cli_args) -> Any:
     args.num_inversion_steps = cli_args.num_inversion_steps
     args.video_fps = cli_args.video_fps
 
-    args.use_chunkyseal = False
-    # Full-frame shuffle now keeps the conditioning first frame fixed, so I2V
-    # no longer needs a VideoSeal-embedded first-frame locator by default.
-    args.use_first_frame_reference = bool(getattr(cli_args, "enable_first_frame_reference", False))
-    args.first_frame_model_name = cli_args.first_frame_model_name
-    args.videoseal_repo = cli_args.videoseal_repo
-    args.first_frame_bits = cli_args.first_frame_bits
-
-    args.first_frame_weight_temperature = cli_args.first_frame_weight_temperature
-    args.first_frame_low_conf_threshold = cli_args.first_frame_low_conf_threshold
-    args.first_frame_reference_conf_threshold = cli_args.first_frame_reference_conf_threshold
-    args.first_frame_parity_margin = cli_args.first_frame_parity_margin
-    args.first_frame_locator_threshold = cli_args.first_frame_locator_threshold
-    args.first_frame_locator_margin = cli_args.first_frame_locator_margin
-    args.first_frame_locator_score_threshold = cli_args.first_frame_locator_score_threshold
     args.latent_aggregate_mode = "bayes"
     args.watermark_capacity_mode = cli_args.watermark_capacity_mode
 
@@ -546,10 +531,6 @@ def _link_base_static_files(base_sample_dir: Path, attack_sample_dir: Path) -> N
         "watermark_bits_8x6.txt",
         "watermark_bits_12x4.txt",
         "watermark_bits_16x3.txt",
-        "first_frame_videoseal.png",
-        "first_frame_chunkyseal.png",
-        "first_frame_reference_bits.txt",
-        "first_frame_payload_bits.txt",
         "prompt.txt",
         "manifest.json",
     ):
@@ -883,14 +864,11 @@ def _build_attack_summary(attack_root: Path, attack_name: str, attack_category: 
             "sample_name": sample_name,
             "avg_accuracy": report.get("avg_accuracy"),
             "bayes_accuracy": report.get("bayes_accuracy"),
-            "videoseal_weighted_accuracy": report.get("videoseal_weighted_accuracy"),
             "final_accuracy": report.get("fused_accuracy"),
             "avg_mean_confidence": report.get("avg_mean_confidence"),
             "bayes_mean_confidence": report.get("bayes_mean_confidence"),
-            "videoseal_weighted_mean_confidence": report.get("videoseal_weighted_mean_confidence"),
             "final_mean_confidence": report.get("final_mean_confidence"),
             "selected_result_source": report.get("selected_result_source"),
-            "videoseal_switch_meta": report.get("videoseal_switch_meta"),
         }
         samples.append(sample_result)
 
@@ -900,17 +878,10 @@ def _build_attack_summary(attack_root: Path, attack_name: str, attack_category: 
         "num_samples": len(samples),
         "average_avg_accuracy": _mean([item.get("avg_accuracy") for item in samples]),
         "average_bayes_accuracy": _mean([item.get("bayes_accuracy") for item in samples]),
-        "average_videoseal_weighted_accuracy": _mean([item.get("videoseal_weighted_accuracy") for item in samples]),
         "average_final_accuracy": _mean([item.get("final_accuracy") for item in samples]),
         "average_avg_mean_confidence": _mean([item.get("avg_mean_confidence") for item in samples]),
         "average_bayes_mean_confidence": _mean([item.get("bayes_mean_confidence") for item in samples]),
-        "average_videoseal_weighted_mean_confidence": _mean(
-            [item.get("videoseal_weighted_mean_confidence") for item in samples]
-        ),
         "average_final_mean_confidence": _mean([item.get("final_mean_confidence") for item in samples]),
-        "videoseal_switched_samples": sum(
-            1 for item in samples if item.get("selected_result_source") == "videoseal_weighted"
-        ),
         "samples": samples,
     }
 
@@ -1077,11 +1048,6 @@ def _prepare_temporal_attack(
                 "first_frame_anchor_selected_tail_mean_path_cost": first_frame_anchor.get("selected_tail_mean_path_cost"),
                 "first_frame_anchor_direction_endpoint_choice": first_frame_anchor.get("direction_endpoint_choice"),
                 "first_frame_anchor_direction_endpoint_anchor_margin": first_frame_anchor.get("direction_endpoint_anchor_margin"),
-                "videoseal_locator_enabled": False,
-                "videoseal_locator_selected_frame_index": None,
-                "videoseal_locator_meta": None,
-                "videoseal_constrained_exact_match_ratio": None,
-                "videoseal_constrained_pairwise_order_accuracy": None,
                 "frame_pad_meta": frame_pad_meta,
             }
             write_json(meta, meta_path)
@@ -1355,23 +1321,6 @@ def _build_temporal_attack_summary(attack_root: Path, attack_name: str, sample_n
                     for item in base_summary["samples"]
                 ]
             ),
-            "videoseal_locator_selected_count": sum(
-                1
-                for item in base_summary["samples"]
-                if (item.get("attack_prepare_meta") or {}).get("videoseal_locator_selected_frame_index") is not None
-            ),
-            "average_videoseal_constrained_exact_match_ratio": _mean(
-                [
-                    (item.get("attack_prepare_meta") or {}).get("videoseal_constrained_exact_match_ratio")
-                    for item in base_summary["samples"]
-                ]
-            ),
-            "average_videoseal_constrained_pairwise_order_accuracy": _mean(
-                [
-                    (item.get("attack_prepare_meta") or {}).get("videoseal_constrained_pairwise_order_accuracy")
-                    for item in base_summary["samples"]
-                ]
-            ),
         }
         base_summary.update(extras)
         return base_summary
@@ -1510,11 +1459,6 @@ def _write_config(
         "model_id": cli_args.model_id,
         "batch_image_dir": str(cli_args.batch_image_dir),
         "prompt_dir": cli_args.prompt_dir,
-        "videoseal_repo": cli_args.videoseal_repo,
-        "first_frame_model_name": cli_args.first_frame_model_name,
-        "first_frame_locator_threshold": cli_args.first_frame_locator_threshold,
-        "first_frame_locator_margin": cli_args.first_frame_locator_margin,
-        "first_frame_locator_score_threshold": cli_args.first_frame_locator_score_threshold,
         "width": cli_args.width,
         "height": cli_args.height,
         "num_frames": cli_args.num_frames,
@@ -1726,7 +1670,6 @@ def parse_args():
         help="即使攻击目录已有 video.mp4/attack_prepare_meta.json，也强制重新生成攻击阶段输出",
     )
     parser.add_argument("--prompt-dir", default=None, type=str)
-    parser.add_argument("--enable-first-frame-reference", action="store_true")
     parser.add_argument(
         "--reduced-attack-sample-attacks",
         nargs="*",
@@ -1744,9 +1687,6 @@ def parse_args():
         default="/root/autodl-tmp/Wan2.2/Wan2.2-TI2V-5B-Diffusers",
         type=str,
     )
-    parser.add_argument("--videoseal-repo", default="/root/autodl-tmp/Wan2.2/videoSeal", type=str)
-    parser.add_argument("--first-frame-model-name", default="videoseal_1.0", type=str)
-    parser.add_argument("--first-frame-bits", default=256, type=int)
     parser.add_argument("--num-samples", default=50, type=int)
     parser.add_argument("--device", default="cuda:0", type=str)
     parser.add_argument("--width", default=1280, type=int)
@@ -1785,13 +1725,6 @@ def parse_args():
     parser.add_argument("--fg-subgroup-size-frames", default=4, type=int)
     parser.add_argument("--fg-window-stride-frames", default=4, type=int)
 
-    parser.add_argument("--first-frame-weight-temperature", default=12.0, type=float)
-    parser.add_argument("--first-frame-low-conf-threshold", default=0.6, type=float)
-    parser.add_argument("--first-frame-reference-conf-threshold", default=0.6, type=float)
-    parser.add_argument("--first-frame-parity-margin", default=0.005, type=float)
-    parser.add_argument("--first-frame-locator-threshold", default=0.83, type=float)
-    parser.add_argument("--first-frame-locator-margin", default=0.05, type=float)
-    parser.add_argument("--first-frame-locator-score-threshold", default=0.66, type=float)
     parser.add_argument("--min-free-gb", default=1.0, type=float)
     parser.add_argument(
         "--watermark-capacity-mode",

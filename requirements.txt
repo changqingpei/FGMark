@@ -38,7 +38,7 @@ matplotlib>=3.8
 scikit-image>=0.22
 scikit-learn>=1.4
 
-# Model utilities used by VideoSeal, VBench, and fg/SEA-RAFT
+# Model utilities used by VBench and SEA-RAFT
 omegaconf>=2.3
 PyYAML>=6.0
 einops>=0.8

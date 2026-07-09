@@ -5,7 +5,6 @@ WanMark is an experimental framework for robust watermarking in Wan2.2-based vid
 ## Highlights
 
 - Diffusion-latent watermark embedding and inversion-based extraction for Wan2.2 Diffusers pipelines.
-- First-frame reference watermarking with VideoSeal/ChunkySeal to improve temporal attack localization.
 - Robustness evaluation under compression, noise, blur, frame averaging, full frame shuffle, random frame insertion, and random frame deletion.
 - Temporal synchronization recovery module for detecting and repairing frame-order attacks.
 - VBench-compatible clean-vs-watermarked evaluation workflow for measuring visual quality impact.
@@ -21,8 +20,6 @@ manual_vbench/
   Utilities for preparing clean-vs-watermarked I2V VBench bundles and
   summarizing VBench results.
 
-videoSeal/
-  Local VideoSeal/ChunkySeal dependency used by first-frame watermarking.
 
 scripts/
   Shell entrypoints for i2v/t2v single_880 and group12x4 formal runs.
@@ -44,14 +41,43 @@ pip install -r requirements.txt
 
 Some optional acceleration and metric packages, especially `flash-attn`, may require machine-specific CUDA builds. If installation fails, install the other packages first and then install `flash-attn` separately.
 
-## Required Local Assets
+## Model Weights and External Assets
 
-Full experiments expect the following local assets:
+Full experiments expect these local assets under the repository root:
 
 ```text
 Wan2.2-TI2V-5B-Diffusers/
-wanMark/ckpts/y_256b_img.pth
-wanMark/ckpts/pixelseal_checkpoint.pth
+wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth
+```
+
+Install the download helpers first:
+
+```bash
+pip install -U huggingface_hub gdown
+```
+
+Download the Wan2.2 Diffusers model used by the default I2V/T2V scripts:
+
+```bash
+hf download Wan-AI/Wan2.2-TI2V-5B-Diffusers \
+  --local-dir Wan2.2-TI2V-5B-Diffusers
+```
+
+
+Download the SEA-RAFT optical-flow checkpoint required by temporal synchronization recovery. WanMark defaults to the local `.pth` path below:
+
+```bash
+mkdir -p wanMark/temporal_recovery/models /tmp/sea_raft_models
+gdown --folder https://drive.google.com/drive/folders/1YLovlvUW94vciWvTyLf-p3uWscbOQRWW \
+  -O /tmp/sea_raft_models
+find /tmp/sea_raft_models -name 'Tartan-C-T-TSKH-spring540x960-M.pth' \
+  -exec cp {} wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth \
+  \;
+```
+
+The same SEA-RAFT model is also listed by the upstream project as `MemorySlices/Tartan-C-T-TSKH-spring540x960-M` on Hugging Face. The default WanMark runners use the local checkpoint file, so make sure this file exists before running temporal attacks:
+
+```text
 wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth
 ```
 
@@ -112,7 +138,7 @@ The formal runner generates watermarked videos, applies spatial and temporal att
 - `wanMark/cli.py`: single-sample and batch embedding/extraction entrypoint.
 - `wanMark/pipeline/embed.py`: watermark generation and Wan2.2 Diffusers video generation.
 - `wanMark/pipeline/extract.py`: inversion-based latent watermark extraction and accuracy reporting.
-- `wanMark/watermark/`: latent codec, VideoSeal bridge, first-frame reference, and syndrome decoding.
+- `wanMark/watermark/`: latent watermark codec and syndrome decoding utilities.
 - `wanMark/temporal_recovery/`: frame shuffle, insertion, and deletion detection/recovery.
 - `wanMark/evaluation/robustness.py`: spatial and temporal attack evaluation.
 - `wanMark/evaluation/formal_runner.py`: clean generation, robustness evaluation, and optional VBench orchestration.
@@ -130,4 +156,4 @@ The formal runner generates watermarked videos, applies spatial and temporal att
 
 ## Acknowledgements
 
-WanMark builds on Wan2.2, Hugging Face Diffusers, VideoSeal/ChunkySeal, VBench, and optical-flow based temporal recovery components.
+WanMark builds on Wan2.2, Hugging Face Diffusers, VBench, and optical-flow based temporal recovery components.

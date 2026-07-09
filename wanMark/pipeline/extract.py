@@ -12,13 +12,6 @@ from diffusers import FlowMatchEulerDiscreteScheduler, WanImageToVideoPipeline, 
 from diffusers.utils import load_image, load_video
 from diffusers.video_processor import VideoProcessor
 
-from wanMark.watermark.videoseal_bridge import (
-    extract_chunkyseal_from_frame,
-    extract_first_frame_message_from_frame,
-    fuse_chunkyseal_with_latent,
-    release_chunkyseal_model,
-    release_first_frame_model,
-)
 from wanMark.utils.experiment_io import (
     IMAGE_SUFFIXES,
     VIDEO_SUFFIXES,
@@ -32,20 +25,6 @@ from wanMark.utils.experiment_io import (
     resolve_cli_path,
     resolve_prompt,
     write_json,
-)
-from wanMark.watermark.first_frame_reference import (
-    compute_locator_match,
-    derive_locator_bits,
-)
-from wanMark.watermark.syndrome_decoder import (
-    build_latent_llr_from_framewise,
-    build_sparse_syndrome_matrix,
-    compute_syndrome,
-    confidence_to_llr,
-    llr_to_bits_and_confidence,
-    selective_syndrome_repair,
-    unpack_syndrome_payload,
-    weighted_min_sum_decode,
 )
 from wanMark.watermark.latent_codec import WanVideoMask, resolve_grouped_capacity_spec
 
@@ -105,205 +84,6 @@ def _load_extract_pipe(args):
     return pipe
 
 
-def _use_chunkyseal(args):
-    return (not is_t2v_task(args)) and bool(get_arg(args, "use_chunkyseal", False))
-
-
-def _use_first_frame_reference(args):
-    return (not is_t2v_task(args)) and bool(get_arg(args, "use_first_frame_reference", False))
-
-
-def _videoseal_sparse_sample_indices(total_bits: int) -> torch.Tensor:
-    if total_bits % 4 != 0:
-        raise ValueError(f"expected watermark length divisible by 4, got {total_bits}")
-    return torch.arange(3, total_bits, 4, dtype=torch.long)
-
-
-def _scan_first_frame_reference_candidates(
-    args,
-    frames,
-    expected_payload_bits: int,
-    key_bytes: bytes,
-):
-    expected_locator_bits = derive_locator_bits(
-        key_bytes,
-        int(expected_payload_bits),
-    )
-    candidates = []
-
-    for frame_idx, frame in enumerate(frames):
-        payload_bits, payload_confidence, payload_meta = extract_first_frame_message_from_frame(
-            args=args,
-            frame=frame,
-            expected_bits=expected_payload_bits,
-        )
-        candidate = {
-            "frame_index": int(frame_idx),
-            "payload_bits": payload_bits,
-            "payload_confidence": payload_confidence,
-            "payload_meta": payload_meta,
-            "locator_bits": None,
-            "locator_confidence": None,
-            "locator_match": None,
-        }
-        if payload_bits is not None and payload_confidence is not None:
-            locator_match = compute_locator_match(
-                detected_locator_bits=payload_bits,
-                detected_locator_confidence=payload_confidence,
-                expected_locator_bits=expected_locator_bits,
-            )
-            candidate.update(
-                {
-                    "locator_bits": payload_bits,
-                    "locator_confidence": payload_confidence,
-                    "locator_match": locator_match,
-                }
-            )
-        candidates.append(candidate)
-
-    def _sort_key(item):
-        match = item.get("locator_match") or {}
-        weighted_agreement = match.get("weighted_agreement")
-        weighted_score = match.get("weighted_score")
-        confidence_mean = match.get("locator_confidence_mean")
-        return (
-            -1.0 if weighted_agreement is None else float(weighted_agreement),
-            -1.0 if weighted_score is None else float(weighted_score),
-            -1.0 if confidence_mean is None else float(confidence_mean),
-            -int(item["frame_index"]),
-        )
-
-    sorted_candidates = sorted(candidates, key=_sort_key, reverse=True)
-    best = sorted_candidates[0] if sorted_candidates else None
-    second = sorted_candidates[1] if len(sorted_candidates) > 1 else None
-    best_match = None if best is None else best.get("locator_match")
-    second_match = None if second is None else second.get("locator_match")
-    best_agreement = None if best_match is None else best_match.get("weighted_agreement")
-    second_agreement = None if second_match is None else second_match.get("weighted_agreement")
-    best_score = None if best_match is None else best_match.get("weighted_score")
-    second_score = None if second_match is None else second_match.get("weighted_score")
-
-    selected = None
-    locator_threshold = float(get_arg(args, "first_frame_locator_threshold", 0.83))
-    locator_margin = float(get_arg(args, "first_frame_locator_margin", 0.05))
-    locator_score_threshold = float(get_arg(args, "first_frame_locator_score_threshold", 0.66))
-    if (
-        best is not None
-        and best.get("payload_bits") is not None
-        and best_agreement is not None
-        and best_score is not None
-        and float(best_agreement) >= locator_threshold
-        and float(best_score) >= locator_score_threshold
-        and (
-            second_agreement is None
-            or float(best_agreement) - float(second_agreement) >= locator_margin
-        )
-    ):
-        selected = best
-
-    selection_meta = {
-        "num_frames_scanned": len(frames),
-        "locator_threshold": locator_threshold,
-        "locator_margin": locator_margin,
-        "locator_score_threshold": locator_score_threshold,
-        "selected_frame_index": None if selected is None else int(selected["frame_index"]),
-        "selected_weighted_agreement": best_agreement,
-        "selected_weighted_score": best_score,
-        "top2_weighted_agreement_margin": None
-        if best_agreement is None or second_agreement is None
-        else float(best_agreement) - float(second_agreement),
-        "top2_weighted_score_margin": None
-        if best_score is None or second_score is None
-        else float(best_score) - float(second_score),
-        "frame_scores": [
-            {
-                "frame_index": int(item["frame_index"]),
-                "usable": bool(item["payload_meta"].get("usable", False)) if item.get("payload_meta") else False,
-                "weighted_agreement": None
-                if item.get("locator_match") is None
-                else item["locator_match"].get("weighted_agreement"),
-                "weighted_score": None
-                if item.get("locator_match") is None
-                else item["locator_match"].get("weighted_score"),
-                "locator_confidence_mean": None
-                if item.get("locator_match") is None
-                else item["locator_match"].get("locator_confidence_mean"),
-            }
-            for item in candidates
-        ],
-    }
-    return selected, selection_meta
-
-
-def _compute_framewise_videoseal_weights(
-    framewise_bits: torch.Tensor,
-    reference_bits: torch.Tensor,
-    reference_confidence: torch.Tensor,
-    temperature: float = 8.0,
-) -> tuple[torch.Tensor, dict]:
-    flat_ref_bits = reference_bits.detach().to(torch.uint8).view(-1).cpu()
-    flat_ref_conf = reference_confidence.detach().float().view(-1).cpu().clamp(0.0, 1.0)
-
-    frame_bits_flat = framewise_bits.detach().to(torch.uint8).view(framewise_bits.shape[0], -1).cpu()
-    total_bits = frame_bits_flat.shape[1]
-    sample_indices = _videoseal_sparse_sample_indices(total_bits)
-    sample_count = sample_indices.numel()
-
-    usable_ref_bits = flat_ref_bits[:sample_count]
-    usable_ref_conf = flat_ref_conf[:sample_count]
-    sampled_frame_bits = frame_bits_flat[:, sample_indices]
-    agreement = (sampled_frame_bits == usable_ref_bits.unsqueeze(0)).float()
-    weighted_agreement = (agreement * usable_ref_conf.unsqueeze(0)).sum(dim=1)
-    confidence_norm = usable_ref_conf.sum().clamp_min(1e-6)
-    agreement_rate = weighted_agreement / confidence_norm
-    logits = (agreement_rate - 0.5) * float(temperature)
-    weights = torch.softmax(logits, dim=0)
-    meta = {
-        "sample_count": int(sample_count),
-        "agreement_rate_by_frame": [float(x) for x in agreement_rate.tolist()],
-        "weight_by_frame": [float(x) for x in weights.tolist()],
-        "reference_confidence_mean": float(usable_ref_conf.mean().item()) if usable_ref_conf.numel() > 0 else 0.0,
-    }
-    return weights.to(framewise_bits.device), meta
-
-
-def _compute_sparse_reference_agreement(
-    bits_tensor: torch.Tensor,
-    reference_bits: torch.Tensor,
-    reference_confidence: torch.Tensor,
-) -> dict:
-    flat_bits = bits_tensor.detach().to(torch.uint8).view(-1).cpu()
-    flat_ref_bits = reference_bits.detach().to(torch.uint8).view(-1).cpu()
-    flat_ref_conf = reference_confidence.detach().float().view(-1).cpu().clamp(0.0, 1.0)
-
-    if flat_bits.numel() == 0 or flat_ref_bits.numel() == 0 or flat_ref_conf.numel() == 0:
-        return {
-            "sample_count": 0,
-            "unweighted_agreement": None,
-            "weighted_agreement": None,
-            "reference_confidence_mean": 0.0,
-        }
-
-    sample_indices = _videoseal_sparse_sample_indices(int(flat_bits.numel()))
-    usable_count = min(int(sample_indices.numel()), int(flat_ref_bits.numel()), int(flat_ref_conf.numel()))
-    sample_indices = sample_indices[:usable_count]
-    usable_ref_bits = flat_ref_bits[:usable_count]
-    usable_ref_conf = flat_ref_conf[:usable_count]
-
-    sampled_bits = flat_bits[sample_indices]
-    agreement = (sampled_bits == usable_ref_bits).float()
-    confidence_norm = usable_ref_conf.sum().clamp_min(1e-6)
-
-    return {
-        "sample_count": int(usable_count),
-        "unweighted_agreement": float(agreement.mean().item()) if usable_count > 0 else None,
-        "weighted_agreement": float(((agreement * usable_ref_conf).sum() / confidence_norm).item())
-        if usable_count > 0
-        else None,
-        "reference_confidence_mean": float(usable_ref_conf.mean().item()) if usable_count > 0 else 0.0,
-    }
-
-
 def _mean_confidence(confidence_tensor: Optional[torch.Tensor]) -> Optional[float]:
     if confidence_tensor is None or confidence_tensor.numel() == 0:
         return None
@@ -315,76 +95,6 @@ def _safe_mean(values):
     if not valid:
         return None
     return sum(valid) / len(valid)
-
-
-def _compute_overlap_bit_accuracy(
-    detected_bits: np.ndarray,
-    gt_bits: np.ndarray,
-) -> tuple[Optional[float], int]:
-    compare_len = min(int(len(detected_bits)), int(len(gt_bits)))
-    if compare_len <= 0:
-        return None, 0
-
-    detected_tensor = torch.tensor(detected_bits[:compare_len], dtype=torch.uint8)
-    gt_tensor = torch.tensor(gt_bits[:compare_len], dtype=torch.uint8)
-    return float((detected_tensor == gt_tensor).float().mean().item()), compare_len
-
-
-def _should_switch_to_videoseal_weighted(
-    args,
-    latent_mean_confidence: float,
-    reference_confidence_mean: Optional[float],
-    baseline_weighted_agreement: Optional[float],
-    weighted_weighted_agreement: Optional[float],
-) -> tuple[bool, dict]:
-    low_conf_threshold = float(get_arg(args, "first_frame_low_conf_threshold", 0.6))
-    reference_conf_threshold = float(get_arg(args, "first_frame_reference_conf_threshold", 0.6))
-    agreement_margin = float(get_arg(args, "first_frame_parity_margin", 0.005))
-
-    metrics = {
-        "latent_mean_confidence": float(latent_mean_confidence),
-        "low_conf_threshold": low_conf_threshold,
-        "reference_confidence_mean": None if reference_confidence_mean is None else float(reference_confidence_mean),
-        "reference_conf_threshold": reference_conf_threshold,
-        "baseline_weighted_agreement": None if baseline_weighted_agreement is None else float(baseline_weighted_agreement),
-        "weighted_weighted_agreement": None if weighted_weighted_agreement is None else float(weighted_weighted_agreement),
-        "agreement_margin": agreement_margin,
-        "agreement_gain": None,
-        "triggered_low_confidence": bool(latent_mean_confidence <= low_conf_threshold),
-        "reference_confidence_ok": False,
-        "agreement_improved": False,
-        "used_weighted_result": False,
-        "decision_reason": None,
-    }
-
-    if weighted_weighted_agreement is not None and baseline_weighted_agreement is not None:
-        metrics["agreement_gain"] = float(weighted_weighted_agreement - baseline_weighted_agreement)
-
-    if reference_confidence_mean is not None:
-        metrics["reference_confidence_ok"] = bool(reference_confidence_mean >= reference_conf_threshold)
-
-    if metrics["agreement_gain"] is not None:
-        metrics["agreement_improved"] = bool(metrics["agreement_gain"] >= agreement_margin)
-
-    if not metrics["triggered_low_confidence"]:
-        metrics["decision_reason"] = "latent_confidence_not_low"
-        return False, metrics
-
-    if not metrics["reference_confidence_ok"]:
-        metrics["decision_reason"] = "reference_confidence_too_low"
-        return False, metrics
-
-    if weighted_weighted_agreement is None or baseline_weighted_agreement is None:
-        metrics["decision_reason"] = "missing_reference_agreement"
-        return False, metrics
-
-    if not metrics["agreement_improved"]:
-        metrics["decision_reason"] = "weighted_agreement_not_improved"
-        return False, metrics
-
-    metrics["used_weighted_result"] = True
-    metrics["decision_reason"] = "switched_to_weighted"
-    return True, metrics
 
 
 def _aggregate_framewise_with_weights(
@@ -1356,22 +1066,10 @@ def extract(args, key=None, sample_name=None, video_path=None, image_path=None, 
         latent_confidence = avg_confidence if latent_mode == "avg" else bayes_confidence
     watermark = latent_watermark
     original_latent_confidence = latent_confidence.clone()
-    chunky_meta = None
-    chunky_bits = None
     avg_bits_flat = _bits_from_tensor(avg_watermark)
     bayes_bits_flat = _bits_from_tensor(bayes_watermark)
     latent_bits_flat = _bits_from_tensor(latent_watermark)
-    first_frame_reference_meta = None
-    first_frame_reference_accuracy = None
-    first_frame_reference_used = False
-    videoseal_weighted_bits = None
-    videoseal_weighted_confidence = None
-    videoseal_weighted_accuracy = None
-    videoseal_weighted_mean_confidence = None
-    videoseal_weighted_meta = None
-    videoseal_switch_meta = None
-    first_frame_locator_meta = None
-    frame_parity_scores = None
+    fused_bits_flat = _bits_from_tensor(watermark)
     repaired_meta = {
         "enabled": False,
         "repaired_groups": 0,
@@ -1379,71 +1077,12 @@ def extract(args, key=None, sample_name=None, video_path=None, image_path=None, 
     }
     base_parity_score = None
     weighted_parity_score = None
+    frame_parity_scores = None
     avg_mean_confidence = _mean_confidence(avg_confidence)
     bayes_mean_confidence = _mean_confidence(bayes_confidence)
     latent_mean_confidence = float(original_latent_confidence.float().mean().item())
     final_mean_confidence = latent_mean_confidence
     selected_result_source = "latent"
-
-    fusion_meta = {
-        "used_chunkyseal": False,
-        "agreement_rate": None,
-        "replaced_bits": 0,
-    }
-    if _use_chunkyseal(args) and len(video_frames) > 0:
-        expected_payload_bits = int(watermark.numel())
-        chunky_bits, chunky_confidence, chunky_meta = extract_chunkyseal_from_frame(
-            args=args,
-            frame=video_frames[0],
-            expected_payload_bits=expected_payload_bits,
-        )
-        release_chunkyseal_model(args)
-        watermark, fusion_meta = fuse_chunkyseal_with_latent(
-            latent_bits=latent_watermark,
-            latent_confidence=latent_confidence,
-            chunky_bits=chunky_bits,
-            chunky_confidence=chunky_confidence,
-            chunky_meta=chunky_meta,
-            fusion_bias=float(get_arg(args, "chunkyseal_fusion_bias", 1.0)),
-        )
-        print(
-            "ChunkySeal fusion:",
-            {
-                "usable": None if chunky_meta is None else chunky_meta.get("usable"),
-                "agreement_rate": fusion_meta["agreement_rate"],
-                "replaced_bits": fusion_meta["replaced_bits"],
-            },
-        )
-        if fusion_meta.get("used_chunkyseal"):
-            selected_result_source = "chunkyseal_fused"
-
-    if _use_first_frame_reference(args) and len(video_frames) > 0:
-        selected_first_frame_candidate, first_frame_locator_meta = _scan_first_frame_reference_candidates(
-            args=args,
-            frames=video_frames,
-            expected_payload_bits=int(get_arg(args, "first_frame_bits", 256)),
-            key_bytes=key,
-        )
-        release_first_frame_model(args)
-
-        if selected_first_frame_candidate is not None:
-            first_frame_payload_bits = selected_first_frame_candidate["payload_bits"]
-            first_frame_payload_confidence = selected_first_frame_candidate["payload_confidence"]
-            first_frame_payload_meta = selected_first_frame_candidate["payload_meta"]
-            first_frame_reference_meta = {
-                "payload_meta": first_frame_payload_meta,
-                "reference_bits": 0,
-                "locator_bits": 0 if selected_first_frame_candidate.get("locator_bits") is None else int(selected_first_frame_candidate["locator_bits"].numel()),
-                "payload_avg_confidence": float(first_frame_payload_confidence.mean().item()),
-                "locator_avg_confidence": float(first_frame_payload_confidence.mean().item()),
-                "mapping_type": "locator_only",
-                "selected_frame_index": int(selected_first_frame_candidate["frame_index"]),
-                "locator_match": selected_first_frame_candidate.get("locator_match"),
-            }
-            _save_bits_tensor(first_frame_payload_bits, sample_paths["first_frame_detected_payload_path"] if sample_paths is not None else Path("first_frame_detected_payload_bits.txt"))
-            _save_bits_tensor(first_frame_payload_bits, sample_paths["first_frame_detected_reference_bits_path"] if sample_paths is not None else Path("first_frame_detected_reference_bits.txt"))
-
-    fused_bits_flat = _bits_from_tensor(watermark)
 
     report = None
     if gt_path is not None:
@@ -1452,34 +1091,6 @@ def extract(args, key=None, sample_name=None, video_path=None, image_path=None, 
         bayes_accuracy = _compute_accuracy_from_bits(bayes_bits_flat, gt_bits)
         latent_accuracy = _compute_accuracy_from_bits(latent_bits_flat, gt_bits)
         fused_accuracy = _compute_accuracy_from_bits(fused_bits_flat, gt_bits)
-        chunky_accuracy = None
-        if videoseal_weighted_bits is not None:
-            videoseal_weighted_accuracy = _compute_accuracy_from_bits(
-                videoseal_weighted_bits.detach().to(torch.uint8).view(-1).to(latent_bits_flat.device),
-                gt_bits,
-            )
-            if videoseal_weighted_mean_confidence is None:
-                videoseal_weighted_mean_confidence = _mean_confidence(videoseal_weighted_confidence)
-
-        if chunky_bits is not None:
-            chunky_accuracy = _compute_accuracy_from_bits(
-                chunky_bits.detach().to(torch.uint8).view(-1).to(latent_bits_flat.device),
-                gt_bits,
-            )
-
-        detected_payload_path = None if sample_paths is None else sample_paths["first_frame_detected_payload_path"]
-        if first_frame_reference_meta is not None and detected_payload_path is not None and detected_payload_path.exists():
-            detected_payload_bits = _load_bits(detected_payload_path)
-            gt_payload_bits = None
-            if sample_paths["first_frame_payload_path"].exists():
-                gt_payload_bits = _load_bits(sample_paths["first_frame_payload_path"])
-            if gt_payload_bits is not None:
-                first_frame_reference_accuracy, compare_len = _compute_overlap_bit_accuracy(
-                    detected_payload_bits,
-                    gt_payload_bits,
-                )
-                first_frame_reference_meta["payload_accuracy_compare_bits"] = compare_len
-
         attack_prepare_diagnostic = _load_attack_prepare_diagnostic(sample_paths)
         framewise_latent_diagnostic = _compute_framewise_latent_diagnostics(
             framewise_bits=framewise_bits,
@@ -1524,15 +1135,6 @@ def extract(args, key=None, sample_name=None, video_path=None, image_path=None, 
             "attack_video_used": attack_video_used,
             "compression_crf": get_arg(args, "compression_crf"),
             "temporal_group_weight_meta": temporal_group_weight_meta,
-            "use_chunkyseal": _use_chunkyseal(args),
-            "use_first_frame_reference": _use_first_frame_reference(args),
-            "chunkyseal_meta": chunky_meta,
-            "fusion_meta": fusion_meta,
-            "first_frame_reference_meta": first_frame_reference_meta,
-            "first_frame_locator_meta": first_frame_locator_meta,
-            "first_frame_reference_accuracy": first_frame_reference_accuracy,
-            "first_frame_reference_used": first_frame_reference_used,
-            "first_frame_locator_selected": bool(first_frame_reference_meta is not None),
             "frame_parity_scores": None if frame_parity_scores is None else [float(x) for x in frame_parity_scores.tolist()],
             "base_parity_score": base_parity_score,
             "weighted_parity_score": weighted_parity_score,
@@ -1542,16 +1144,11 @@ def extract(args, key=None, sample_name=None, video_path=None, image_path=None, 
             "avg_mean_confidence": avg_mean_confidence,
             "bayes_mean_confidence": bayes_mean_confidence,
             "latent_mean_confidence": latent_mean_confidence,
-            "videoseal_weighted_mean_confidence": videoseal_weighted_mean_confidence,
             "final_mean_confidence": final_mean_confidence,
             "selected_result_source": selected_result_source,
             "avg_accuracy": avg_accuracy,
             "bayes_accuracy": bayes_accuracy,
             "latent_accuracy": latent_accuracy,
-            "videoseal_weighted_accuracy": videoseal_weighted_accuracy,
-            "videoseal_weighted_meta": videoseal_weighted_meta,
-            "videoseal_switch_meta": videoseal_switch_meta,
-            "chunkyseal_accuracy": chunky_accuracy,
             "fused_accuracy": fused_accuracy,
             "no_unified_temporal_diagnostic": no_unified_temporal_diagnostic,
             "framewise_latent_diagnostic": framewise_latent_diagnostic,
@@ -1563,13 +1160,6 @@ def extract(args, key=None, sample_name=None, video_path=None, image_path=None, 
             _save_bits_tensor(bayes_bits_flat, sample_paths["bayes_bits_path"])
             _save_bits_tensor(latent_bits_flat, sample_paths["latent_bits_path"])
             _save_bits_tensor(fused_bits_flat, sample_paths["fused_bits_path"])
-            if videoseal_weighted_bits is not None:
-                _save_bits_tensor(
-                    videoseal_weighted_bits.detach().to(torch.uint8).view(-1),
-                    sample_paths["sample_dir"] / "videoseal_weighted_extracted_bits.txt",
-                )
-            if chunky_bits is not None:
-                _save_bits_tensor(chunky_bits, sample_paths["chunkyseal_bits_path"])
             write_json(report, sample_paths["extract_report_path"])
 
         if evaluate:
@@ -1605,14 +1195,11 @@ def extract_batch(args, limit=None):
                     "avg_accuracy": None if report is None else report.get("avg_accuracy"),
                     "bayes_accuracy": None if report is None else report.get("bayes_accuracy"),
                     "latent_accuracy": None if report is None else report["latent_accuracy"],
-                    "videoseal_weighted_accuracy": None if report is None else report.get("videoseal_weighted_accuracy"),
                     "avg_mean_confidence": None if report is None else report.get("avg_mean_confidence"),
                     "bayes_mean_confidence": None if report is None else report.get("bayes_mean_confidence"),
                     "latent_mean_confidence": None if report is None else report.get("latent_mean_confidence"),
-                    "videoseal_weighted_mean_confidence": None if report is None else report.get("videoseal_weighted_mean_confidence"),
                     "final_mean_confidence": None if report is None else report.get("final_mean_confidence"),
                     "selected_result_source": None if report is None else report.get("selected_result_source"),
-                    "chunkyseal_accuracy": None if report is None else report["chunkyseal_accuracy"],
                 }
             )
             _cleanup_cuda(get_arg(args, "device"))
@@ -1622,16 +1209,13 @@ def extract_batch(args, limit=None):
     summary = {
         "num_samples": len(results),
         "compression_crf": get_arg(args, "compression_crf"),
-        "use_first_frame_reference": _use_first_frame_reference(args),
         "latent_aggregate_mode": get_arg(args, "latent_aggregate_mode", "bayes"),
         "average_fused_accuracy": _safe_mean([item["accuracy"] for item in results]),
         "average_avg_accuracy": _safe_mean([item["avg_accuracy"] for item in results]),
         "average_bayes_accuracy": _safe_mean([item["bayes_accuracy"] for item in results]),
-        "average_videoseal_weighted_accuracy": _safe_mean([item["videoseal_weighted_accuracy"] for item in results]),
         "average_avg_mean_confidence": _safe_mean([item["avg_mean_confidence"] for item in results]),
         "average_bayes_mean_confidence": _safe_mean([item["bayes_mean_confidence"] for item in results]),
         "average_latent_mean_confidence": _safe_mean([item["latent_mean_confidence"] for item in results]),
-        "average_videoseal_weighted_mean_confidence": _safe_mean([item["videoseal_weighted_mean_confidence"] for item in results]),
         "average_final_mean_confidence": _safe_mean([item["final_mean_confidence"] for item in results]),
         "samples": results,
     }
