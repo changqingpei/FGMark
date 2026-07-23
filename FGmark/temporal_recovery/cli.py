@@ -18,8 +18,8 @@ from .runtime_config import (
 # single place to control the model path, video path, device, and output root.
 SHARED_RUNTIME_CONFIG = dict(DEFAULT_SHARED_CONFIG)
 SHARED_RUNTIME_CONFIG.update({
-    'cfg': './wanMark/temporal_recovery/config/eval/spring-M.json',
-    'path': './wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth',
+    'cfg': './FGmark/temporal_recovery/config/eval/spring-M.json',
+    'path': './FGmark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth',
     'url': None,
     'device': 'cuda',
     'input_video': './videoset/i2v_output.mp4',

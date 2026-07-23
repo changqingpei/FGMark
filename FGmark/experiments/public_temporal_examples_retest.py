@@ -30,15 +30,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from wanMark.cli import build_parser
-from wanMark.pipeline.embed import (
+from FGmark.cli import build_parser
+from FGmark.pipeline.embed import (
     _load_embed_pipe,
     _load_model_specs,
     _release_embed_pipe,
     embed_single_sample,
 )
-from wanMark.utils.experiment_io import probe_video_readable
-from wanMark.watermark.latent_codec import load_watermark_tensor
+from FGmark.utils.experiment_io import probe_video_readable
+from FGmark.watermark.latent_codec import load_watermark_tensor
 
 DEFAULT_EXPERIMENT_DATA = Path(
     REPO_ROOT / "VBench/vbench2_beta_i2v/data/experiment_data"
@@ -560,7 +560,7 @@ def _build_command(
     command = [
         sys.executable,
         "-m",
-        "wanMark.evaluation.robustness",
+        "FGmark.evaluation.robustness",
         "--experiment-name",
         experiment_name,
         "--output-root",
@@ -596,9 +596,9 @@ def _build_command(
         "--watermark-capacity-mode",
         "single_880",
         "--fg-repo",
-        _config_path_arg(config, "fg_repo", REPO_ROOT / "wanMark/temporal_recovery"),
+        _config_path_arg(config, "fg_repo", REPO_ROOT / "FGmark/temporal_recovery"),
         "--fg-cfg",
-        _config_path_arg(config, "fg_cfg", REPO_ROOT / "wanMark/temporal_recovery/config/eval/spring-M.json"),
+        _config_path_arg(config, "fg_cfg", REPO_ROOT / "FGmark/temporal_recovery/config/eval/spring-M.json"),
         "--fg-checkpoint",
         _config_path_arg(config, "fg_checkpoint", REPO_ROOT / "fg/models/Tartan-C-T-TSKH-spring540x960-M.pth"),
         "--fg-device",

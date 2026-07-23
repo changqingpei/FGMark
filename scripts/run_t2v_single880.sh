@@ -26,7 +26,7 @@ fi
 cd "${REPO_ROOT}"
 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
 TOKENIZERS_PARALLELISM=false \
-"${PYTHON_BIN}" -m wanMark.evaluation.formal_runner \
+"${PYTHON_BIN}" -m FGmark.evaluation.formal_runner \
   --experiment-name "${EXPERIMENT_NAME}" \
   --output-root "${REPO_ROOT}/VBench/vbench2_beta_i2v/data/experiment_data" \
   --task-type t2v \

@@ -40,7 +40,7 @@ the regenerated base videos, JSON summaries, and per-sample transcripts under
 `outputs/public_temporal_reproduction/`. That directory is ignored by Git.
 
 The fixed inputs and seeds reproduce the published procedure without access
-to the private 80-sample experiment directories. For closest numerical
+to the original formal experiment directories. For closest numerical
 agreement, use the locked dependency versions and model hashes documented in
 the root README. Byte-identical MP4 files are not guaranteed across different
 CUDA, driver, GPU, or FFmpeg builds.

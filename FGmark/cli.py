@@ -1,8 +1,8 @@
 import argparse
 from pathlib import Path
 
-from wanMark.pipeline.embed import embed, embed_batch, prepare_batch_watermarks
-from wanMark.pipeline.extract import extract, extract_batch
+from FGmark.pipeline.embed import embed, embed_batch, prepare_batch_watermarks
+from FGmark.pipeline.extract import extract, extract_batch
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -115,7 +115,7 @@ def build_parser():
     parser.add_argument("--vbench_output_dir", default=None, type=str)
     parser.add_argument(
         "--vbench_eval_name",
-        default="wanmark_i2v_eval",
+        default="fgmark_i2v_eval",
         type=str,
     )
     parser.add_argument(

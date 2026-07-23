@@ -16,16 +16,16 @@ import numpy as np
 from PIL import Image
 import cv2
 
-from wanMark.pipeline.embed import embed_batch
-from wanMark.utils.experiment_io import ensure_dir, list_origin_samples, probe_video_readable, write_json
-from wanMark.pipeline.extract import _load_extract_pipe, extract
-from wanMark.temporal_recovery.adapter import (
+from FGmark.pipeline.embed import embed_batch
+from FGmark.utils.experiment_io import ensure_dir, list_origin_samples, probe_video_readable, write_json
+from FGmark.pipeline.extract import _load_extract_pipe, extract
+from FGmark.temporal_recovery.adapter import (
     release_fg_cached_models,
     run_fg_delete_simulation,
     run_fg_full_shuffle_reorder,
     run_fg_insert_simulation,
 )
-from wanMark.cli import PROJECT_ROOT, build_parser
+from FGmark.cli import PROJECT_ROOT, build_parser
 
 
 SPATIAL_ATTACKS = ("no_attack", "crf30", "crf35", "gaussian_std5", "avg2", "gaussian_sigma1")
@@ -1615,7 +1615,7 @@ def run(cli_args) -> None:
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Resume-safe bulk robustness evaluation for WanMark")
+    parser = argparse.ArgumentParser(description="Resume-safe bulk robustness evaluation for FGmark")
     parser.add_argument(
         "--experiment-name",
         default="robustness_eval50_resume",
@@ -1708,8 +1708,8 @@ def parse_args():
         type=int,
         help="可选的全局视频生成 seed；省略时按样本名稳定派生并写入 manifest.json",
     )
-    parser.add_argument("--fg-repo", default=PROJECT_ROOT / "wanMark/temporal_recovery", type=Path)
-    parser.add_argument("--fg-cfg", default=PROJECT_ROOT / "wanMark/temporal_recovery/config/eval/spring-M.json", type=Path)
+    parser.add_argument("--fg-repo", default=PROJECT_ROOT / "FGmark/temporal_recovery", type=Path)
+    parser.add_argument("--fg-cfg", default=PROJECT_ROOT / "FGmark/temporal_recovery/config/eval/spring-M.json", type=Path)
     parser.add_argument(
         "--fg-checkpoint",
         default=PROJECT_ROOT / "fg/models/Tartan-C-T-TSKH-spring540x960-M.pth",

@@ -1,4 +1,4 @@
-# Core experiment environment for WanMark on Wan2.2.
+# Core experiment environment for FGmark on Wan2.2.
 # Python: 3.10 is recommended.
 #
 # CUDA note:

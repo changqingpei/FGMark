@@ -77,8 +77,8 @@ _code_package_tmp/
 *.7z
 
 # Keep lightweight checkpoint configs when useful.
-!wanMark/ckpts/*.yaml
-!wanMark/ckpts/*.yml
+!FGmark/ckpts/*.yaml
+!FGmark/ckpts/*.yml
 
 # Downloaded foundation models and local pretrained weights
 /Wan2.2-TI2V-5B-Diffusers/
@@ -93,7 +93,7 @@ _code_package_tmp/
 /src/sam-2/
 /VBench/
 
-# Upstream Wan2.2 inference scaffold is not used by the current Diffusers-based WanMark experiments.
+# Upstream Wan2.2 inference scaffold is not used by the current Diffusers-based FGmark experiments.
 /wan/
 /generate.py
 /gen_video.py
@@ -106,18 +106,18 @@ _code_package_tmp/
 /LICENSE.txt
 
 
-# Historical WanMark utilities not needed for the formal i2v/t2v single_880 and group12x4 runs.
-/wanMark/batch_frame_shuffle_eval.py
-/wanMark/first_frame_seal_eval.py
-/wanMark/generate_clean_t2v_uniform40.py
-/wanMark/inverse_scheduler.py
-/wanMark/monitor_formal_eval.py
-/wanMark/experiments/
-!/wanMark/experiments/
-/wanMark/experiments/*
-!/wanMark/experiments/public_temporal_examples_retest.py
-/wanMark/run_t2v_clean_uniform40.sh
-/wanMark/run_*.sh
+# Historical FGmark utilities not needed for the formal i2v/t2v single_880 and group12x4 runs.
+/FGmark/batch_frame_shuffle_eval.py
+/FGmark/first_frame_seal_eval.py
+/FGmark/generate_clean_t2v_uniform40.py
+/FGmark/inverse_scheduler.py
+/FGmark/monitor_formal_eval.py
+/FGmark/experiments/
+!/FGmark/experiments/
+/FGmark/experiments/*
+!/FGmark/experiments/public_temporal_examples_retest.py
+/FGmark/run_t2v_clean_uniform40.sh
+/FGmark/run_*.sh
 /scripts/draw_*.py
 
 # Test, smoke, and temporary Python scripts.
@@ -149,7 +149,7 @@ temp_*.py
 /fg/smoke_outputs/
 /fg/test_output_set/
 
-# Local datasets and generated WanMark/VBench artifacts
+# Local datasets and generated FGmark/VBench artifacts
 /datasets/
 /images_dataset/
 /720p_images/
@@ -157,11 +157,11 @@ temp_*.py
 # Single-run files produced by local smoke tests
 /i2v_output.mp4
 /ti2v-5B_*_*.mp4
-/wanMark/i2v_output.mp4
-/wanMark/datasets/
-/wanMark/temporal_recovery/models/
-/wanMark/secret_key.txt
-/wanMark/watermark_flat.txt
+/FGmark/i2v_output.mp4
+/FGmark/datasets/
+/FGmark/temporal_recovery/models/
+/FGmark/secret_key.txt
+/FGmark/watermark_flat.txt
 /video[Ss]eal/
 
 # Public, fixed-size reproduction fixture: five I2V and five T2V samples.

@@ -29,7 +29,7 @@ fi
 cd "${REPO_ROOT}"
 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
 TOKENIZERS_PARALLELISM=false \
-"${PYTHON_BIN}" wanMark/experiments/public_temporal_examples_retest.py \
+"${PYTHON_BIN}" FGmark/experiments/public_temporal_examples_retest.py \
   --fixture-root "${REPO_ROOT}/examples/public_temporal" \
   --output-root "${OUTPUT_ROOT}" \
   --device "${DEVICE}" \

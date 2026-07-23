@@ -1,6 +1,6 @@
-# WanMark
+# FGmark
 
-WanMark is a Wan2.2-based video watermarking evaluation framework. It embeds a
+FGmark is a Wan2.2-based video watermarking evaluation framework. It embeds a
 latent watermark into image-to-video (I2V) or text-to-video (T2V) generation,
 extracts it by inversion, and evaluates robustness against spatial and
 temporal attacks. Temporal recovery can detect and repair frame shuffle,
@@ -10,15 +10,15 @@ This repository publishes a self-contained ten-sample reproduction input set
 for the paper examples: five I2V and five T2V q10, single-880-bit samples. It
 contains the exact prompts/images, keys, watermark bits, generation seeds, and
 attack seeds needed to regenerate and evaluate the samples. Generated videos
-and experiment results are intentionally excluded from Git. The full
-80-sample launchers remain available for larger experiments. VBench quality
+and experiment results are intentionally excluded from Git. The formal
+experiment launchers remain available for larger evaluations. VBench quality
 evaluation is disabled by the launchers by default because it requires
 additional metric checkpoints.
 
 ## Repository Layout
 
 ```text
-wanMark/                         Core watermarking and evaluation package
+FGmark/                         Core watermarking and evaluation package
 scripts/                         Public I2V/T2V experiment launchers
 examples/public_temporal/       Five I2V + five T2V reproduction inputs
 fg/                              SEA-RAFT checkpoint directory
@@ -32,8 +32,8 @@ Run all commands from the repository root.
 
 ## Requirements
 
-- Linux with a CUDA-capable GPU. The formal 80-sample runs are intended for a
-  GPU with at least 40 GB of memory.
+- Linux with a CUDA-capable GPU. The formal experiments are intended for a GPU
+  with at least 40 GB of memory.
 - Python 3.10.
 - A working `ffmpeg` executable on `PATH`.
 - CUDA-compatible PyTorch, matching the driver installed on the machine.
@@ -41,8 +41,8 @@ Run all commands from the repository root.
 Create an environment and install the core dependencies:
 
 ```bash
-conda create -n wanmark python=3.10 -y
-conda activate wanmark
+conda create -n fgmark python=3.10 -y
+conda activate fgmark
 
 # Select the PyTorch index and versions that match your CUDA installation.
 pip install torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 \
@@ -95,11 +95,11 @@ checkpoint from the upstream model zoo and place it at the path used by the
 launchers:
 
 ```bash
-mkdir -p fg/models /tmp/wanmark_sea_raft
+mkdir -p fg/models /tmp/fgmark_sea_raft
 gdown --folder \
   https://drive.google.com/drive/folders/1YLovlvUW94vciWvTyLf-p3uWscbOQRWW \
-  -O /tmp/wanmark_sea_raft
-find /tmp/wanmark_sea_raft \
+  -O /tmp/fgmark_sea_raft
+find /tmp/fgmark_sea_raft \
   -name 'Tartan-C-T-TSKH-spring540x960-M.pth' \
   -exec cp {} fg/models/Tartan-C-T-TSKH-spring540x960-M.pth \;
 
@@ -109,8 +109,8 @@ echo 'adcc169244e99d4e6fe645b60aa8eaf3e4263698a3e870b8fbae618e3d2acc28  fg/model
 
 The equivalent upstream Hugging Face model is
 `MemorySlices/Tartan-C-T-TSKH-spring540x960-M`. The temporal configuration
-used by WanMark is already tracked at
-`wanMark/temporal_recovery/config/eval/spring-M.json`.
+used by FGmark is already tracked at
+`FGmark/temporal_recovery/config/eval/spring-M.json`.
 
 ## Ten-Sample Reproduction
 
@@ -205,9 +205,10 @@ T2V prompts are read from the sorted text files in:
 VBench/prompts/prompts_per_category/
 ```
 
-The public T2V launcher takes the first 10 non-empty prompts from each
-category and evaluates 80 samples with the current prompt set. The public I2V
-launcher selects 80 images uniformly from the first 200 images by filename.
+The formal T2V launcher reads non-empty prompts from each configured category.
+The formal I2V launcher selects images uniformly from the configured source
+image range. The experiment sample count is controlled by the launcher and
+runner configuration.
 
 ## Reproducibility and Seeds
 
@@ -240,15 +241,16 @@ watermark file.
 For the published ten-sample input set, the keys, watermark bits,
 conditioning images, prompts, generation seeds, and attack seeds are tracked
 under `examples/public_temporal/`. The reproduction command therefore does
-not depend on the private 80-sample experiment directories used to select
-these examples. Generated videos and results remain local under `outputs/`.
+not depend on the original formal experiment directories used to select these
+examples. Generated videos and results remain local under `outputs/`.
 
 ## I2V Evaluation
 
-The default I2V settings are 80 samples, uniform selection from the first 200
-images, 1280x704 resolution, 61 frames, 50 generation steps, and 50 inversion
-steps. `single_880` is the 880-bit configuration. `group12x4` is the grouped
-12-way configuration used for the 880*12-bit experiment.
+The formal I2V experiment uses uniform image selection, 1280x704 resolution,
+61 frames, 50 generation steps, and 50 inversion steps. The sample count is
+set by the launcher configuration. `single_880` is the 880-bit configuration.
+`group12x4` is the grouped 12-way configuration used for the 880*12-bit
+experiment.
 
 ### I2V 880 bits
 
@@ -280,9 +282,9 @@ bash scripts/run_i2v_single880.sh \
 
 ## T2V Evaluation
 
-The default T2V settings are 80 prompts, 8 prompt categories with 10 prompts
-per category, 1280x704 resolution, 61 frames, 50 generation steps, and 50
-inversion steps.
+The formal T2V experiment reads prompts from the configured categories and
+uses 1280x704 resolution, 61 frames, 50 generation steps, and 50 inversion
+steps. The prompt and sample counts are set by the launcher configuration.
 
 ### T2V 880 bits
 
@@ -349,9 +351,9 @@ VBench metric checkpoints are installed according to the VBench documentation.
 For a single sample or custom batch, use the package CLI:
 
 ```bash
-python -m wanMark.cli --help
-python -m wanMark.evaluation.formal_runner --help
-python -m wanMark.evaluation.robustness --help
+python -m FGmark.cli --help
+python -m FGmark.evaluation.formal_runner --help
+python -m FGmark.evaluation.robustness --help
 ```
 
 The low-level CLI uses `--generation_seed` (underscore) for compatibility with
@@ -360,6 +362,6 @@ the public `--generation-seed` spelling.
 
 ## Acknowledgements
 
-WanMark uses Wan2.2, Hugging Face Diffusers, VBench, SEA-RAFT, and related
+FGmark uses Wan2.2, Hugging Face Diffusers, VBench, SEA-RAFT, and related
 open-source components. Please cite the corresponding upstream projects and
 follow their licenses when redistributing this repository.

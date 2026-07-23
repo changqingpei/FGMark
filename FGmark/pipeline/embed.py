@@ -9,7 +9,7 @@ import torch
 from diffusers import WanImageToVideoPipeline, WanPipeline
 from diffusers.utils import export_to_video, load_image
 
-from wanMark.utils.experiment_io import (
+from FGmark.utils.experiment_io import (
     VIDEO_SUFFIXES,
     build_sample_paths,
     ensure_dir,
@@ -21,7 +21,7 @@ from wanMark.utils.experiment_io import (
     resolve_prompt,
     write_json,
 )
-from wanMark.watermark.latent_codec import (
+from FGmark.watermark.latent_codec import (
     WanVideoMask,
     generate_grouped_random_watermark,
     generate_random_watermark,

@@ -62,7 +62,7 @@ def release_fg_cached_models() -> None:
 def _import_fg_module(fg_repo: str | Path, module_name: str):
     del fg_repo
     package_module = _MODULE_ALIASES.get(module_name, module_name)
-    qualified_name = f"wanMark.temporal_recovery.{package_module}"
+    qualified_name = f"FGmark.temporal_recovery.{package_module}"
     if qualified_name not in _MODULE_CACHE:
         _MODULE_CACHE[qualified_name] = importlib.import_module(qualified_name)
     return _MODULE_CACHE[qualified_name]
@@ -82,9 +82,9 @@ def _reset_output_dir_for_fresh_fg_run(output_dir: Path) -> None:
 def _ensure_fg_repo_on_path(fg_repo: str | Path) -> None:
     repo_path = Path(fg_repo).expanduser().resolve()
     candidates = [repo_path]
-    if repo_path.name == "temporal_recovery" and repo_path.parent.name == "wanMark":
+    if repo_path.name == "temporal_recovery" and repo_path.parent.name == "FGmark":
         candidates.append(repo_path.parent.parent)
-    elif (repo_path / "wanMark").is_dir():
+    elif (repo_path / "FGmark").is_dir():
         candidates.append(repo_path)
 
     for candidate in reversed(candidates):

@@ -1,1 +1,0 @@
-"""WanMark paper source package."""

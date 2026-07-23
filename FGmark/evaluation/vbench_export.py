@@ -2,7 +2,7 @@ import json
 import shlex
 from pathlib import Path
 
-from wanMark.utils.experiment_io import (
+from FGmark.utils.experiment_io import (
     IMAGE_SUFFIXES,
     ensure_dir,
     get_arg,
@@ -18,7 +18,7 @@ def _default_vbench_output_dir(args) -> Path:
     if configured:
         return Path(configured)
     experiment_root = Path(get_arg(args, "experiment_root_dir"))
-    eval_name = get_arg(args, "vbench_eval_name", "wanmark_i2v_eval")
+    eval_name = get_arg(args, "vbench_eval_name", "fgmark_i2v_eval")
     return experiment_root / "_vbench_i2v" / eval_name
 
 

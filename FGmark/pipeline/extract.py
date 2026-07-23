@@ -12,7 +12,7 @@ from diffusers import FlowMatchEulerDiscreteScheduler, WanImageToVideoPipeline, 
 from diffusers.utils import load_image, load_video
 from diffusers.video_processor import VideoProcessor
 
-from wanMark.utils.experiment_io import (
+from FGmark.utils.experiment_io import (
     IMAGE_SUFFIXES,
     VIDEO_SUFFIXES,
     build_sample_paths,
@@ -26,7 +26,7 @@ from wanMark.utils.experiment_io import (
     resolve_prompt,
     write_json,
 )
-from wanMark.watermark.latent_codec import WanVideoMask, resolve_grouped_capacity_spec
+from FGmark.watermark.latent_codec import WanVideoMask, resolve_grouped_capacity_spec
 
 
 def _cleanup_cuda(device=None):
