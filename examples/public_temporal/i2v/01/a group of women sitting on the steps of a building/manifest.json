@@ -1,0 +1,20 @@
+{
+  "sample_stem": "a group of women sitting on the steps of a building",
+  "task_type": "i2v",
+  "prompt": "a group of women sitting on the steps of a building",
+  "conditioning_image": "conditioning_image.jpg",
+  "key": "key.txt",
+  "watermark": "watermark_bits.txt",
+  "watermark_bits": 880,
+  "latent_watermark_mode": "watermarked",
+  "generation_seed": 1932568498,
+  "source_index": 40,
+  "base_seed": 20260511,
+  "attack_seed": 20260551,
+  "fixture_sha256": {
+    "prompt.txt": "960685ae29588ae7c12deea48d81a5b850b7dbea090a58238b53d8e749070d2f",
+    "key.txt": "af3986871e38cae5a152bf476db3c3230fd1fc6f020d5cd35fae9d0ee16d7c7b",
+    "watermark_bits.txt": "812810755a44a88a10f756cc492963b680886445d3f436ab301a2e09417e14ec",
+    "conditioning_image.jpg": "5879a229df3cacd57e9faeb26165e5bbf3ae6646f551f3cc828d19de64ec8720"
+  }
+}

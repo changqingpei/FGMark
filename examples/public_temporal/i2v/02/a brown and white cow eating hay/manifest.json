@@ -1,0 +1,20 @@
+{
+  "sample_stem": "a brown and white cow eating hay",
+  "task_type": "i2v",
+  "prompt": "a brown and white cow eating hay",
+  "conditioning_image": "conditioning_image.jpg",
+  "key": "key.txt",
+  "watermark": "watermark_bits.txt",
+  "watermark_bits": 880,
+  "latent_watermark_mode": "watermarked",
+  "generation_seed": 1565034645,
+  "source_index": 15,
+  "base_seed": 20260511,
+  "attack_seed": 20260526,
+  "fixture_sha256": {
+    "prompt.txt": "9fbe61a4c3f44ac629bd6a2da09db054401e2841a8d1d3fd52608d90ef2d62ec",
+    "key.txt": "8dda4e568d0cfb5e628a8747684862cd6dffadfb8a73086eeedcd384e6e3aa4d",
+    "watermark_bits.txt": "35e61af50a5d4684e0e5d234ddc9e117e5c8d3e4339dc1a8d705cc359bd01e89",
+    "conditioning_image.jpg": "238c1d89caee4621919dc75af3f8c90900e8accced3571832e13376b41a05464"
+  }
+}

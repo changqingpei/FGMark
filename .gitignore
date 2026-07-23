@@ -113,6 +113,9 @@ _code_package_tmp/
 /wanMark/inverse_scheduler.py
 /wanMark/monitor_formal_eval.py
 /wanMark/experiments/
+!/wanMark/experiments/
+/wanMark/experiments/*
+!/wanMark/experiments/public_temporal_examples_retest.py
 /wanMark/run_t2v_clean_uniform40.sh
 /wanMark/run_*.sh
 /scripts/draw_*.py
@@ -160,3 +163,11 @@ temp_*.py
 /wanMark/secret_key.txt
 /wanMark/watermark_flat.txt
 /video[Ss]eal/
+
+# Public, fixed-size reproduction fixture: five I2V and five T2V samples.
+!/examples/
+/examples/*
+!/examples/public_temporal/
+!/examples/public_temporal/**
+!examples/public_temporal/README.md
+/examples/public_temporal/**/*.mp4

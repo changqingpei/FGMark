@@ -1,17 +1,19 @@
 import argparse
+from pathlib import Path
 
 from wanMark.pipeline.embed import embed, embed_batch, prepare_batch_watermarks
 from wanMark.pipeline.extract import extract, extract_batch
 
 
-DEFAULT_EXPERIMENT_IMAGE_DIR = "/root/autodl-tmp/Wan2.2/VBench/vbench2_beta_i2v/data/origin"
-DEFAULT_EXPERIMENT_ROOT_DIR = "/root/autodl-tmp/Wan2.2/VBench/vbench2_beta_i2v/data/experiment_data"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_EXPERIMENT_IMAGE_DIR = str(PROJECT_ROOT / "VBench/vbench2_beta_i2v/data/origin")
+DEFAULT_EXPERIMENT_ROOT_DIR = str(PROJECT_ROOT / "VBench/vbench2_beta_i2v/data/experiment_data")
 DEFAULT_VIDEO_DIR = f"{DEFAULT_EXPERIMENT_ROOT_DIR}/_legacy_videos"
 DEFAULT_KEY_DIR = f"{DEFAULT_EXPERIMENT_ROOT_DIR}/_legacy_keys"
 DEFAULT_WATERMARK_DIR = f"{DEFAULT_EXPERIMENT_ROOT_DIR}/_legacy_watermarks"
 DEFAULT_SINGLE_IMAGE_NAME = "1.png"
 DEFAULT_SINGLE_VIDEO_NAME = "i2v_output.mp4"
-DEFAULT_T2V_PROMPT_CATEGORY_DIR = "/root/autodl-tmp/Wan2.2/VBench/prompts/prompts_per_category"
+DEFAULT_T2V_PROMPT_CATEGORY_DIR = str(PROJECT_ROOT / "VBench/prompts/prompts_per_category")
 DEFAULT_PROMPT = (
     "Realistic video of penguins swimming around pastel purple and light blue balloons in "
     "a crystal-clear glacial lake in Antarctica, with massive blue icebergs in the background. "
@@ -58,7 +60,7 @@ def build_parser():
     parser.add_argument("--output_dir", default="./results")
     parser.add_argument("--data_dir", default="./data")
     parser.add_argument("--model_name", default="Wan")
-    parser.add_argument("--model_id", default="/root/autodl-tmp/Wan2.2/Wan2.2-TI2V-5B-Diffusers")
+    parser.add_argument("--model_id", default=str(PROJECT_ROOT / "Wan2.2-TI2V-5B-Diffusers"))
 
     parser.add_argument("--image_path", default="../images_dataset")
     parser.add_argument("--video_path", default="./datasets")
@@ -109,7 +111,7 @@ def build_parser():
     parser.add_argument("--compression_crf", default=None, type=int)
     parser.add_argument("--latent_aggregate_mode", default="bayes", choices=["avg", "bayes"], type=str)
 
-    parser.add_argument("--vbench_repo", default="/root/autodl-tmp/Wan2.2/VBench", type=str)
+    parser.add_argument("--vbench_repo", default=str(PROJECT_ROOT / "VBench"), type=str)
     parser.add_argument("--vbench_output_dir", default=None, type=str)
     parser.add_argument(
         "--vbench_eval_name",

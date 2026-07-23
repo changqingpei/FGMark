@@ -1,0 +1,20 @@
+{
+  "sample_stem": "a blue train traveling through a lush green area",
+  "task_type": "i2v",
+  "prompt": "a blue train traveling through a lush green area",
+  "conditioning_image": "conditioning_image.jpg",
+  "key": "key.txt",
+  "watermark": "watermark_bits.txt",
+  "watermark_bits": 880,
+  "latent_watermark_mode": "watermarked",
+  "generation_seed": 131506733,
+  "source_index": 13,
+  "base_seed": 20260511,
+  "attack_seed": 20260524,
+  "fixture_sha256": {
+    "prompt.txt": "1bab5ef9600bd679868a7a21ce68e39a8d41cd498bc3416c81f4ea168c43db93",
+    "key.txt": "a5752de106c208f73725023b0d766f048f5848a7c7bd0d867839056ac90137f9",
+    "watermark_bits.txt": "732b8e420328ed0f41795741397f667d9b69bf82e0b5f8b75b29a688b936acb0",
+    "conditioning_image.jpg": "bf363b09c06a255d2c8196ec0e299ae4fd570462b05b09c56241a919248361c8"
+  }
+}

@@ -2,17 +2,26 @@
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then
-  echo "Usage: $0 <experiment_name> [i2v_model_id] [single_880|group12x4]" >&2
+  echo "Usage: $0 <experiment_name> [i2v_model_id] [single_880|group12x4] [seed] [generation_seed]" >&2
   exit 1
 fi
 
-REPO_ROOT="/root/autodl-tmp/Wan2.2"
-PYTHON_BIN="/root/miniconda3/envs/wan22/bin/python"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+PYTHON_BIN="${PYTHON_BIN:-python}"
 DEFAULT_MODEL_ID="${REPO_ROOT}/Wan2.2-TI2V-5B-Diffusers"
+DEFAULT_SEED="20260511"
 
 EXPERIMENT_NAME="$1"
 MODEL_ID="${2:-${DEFAULT_MODEL_ID}}"
 WATERMARK_MODE="${3:-single_880}"
+SEED="${4:-${DEFAULT_SEED}}"
+GENERATION_SEED="${5:-}"
+
+GENERATION_ARGS=()
+if [[ -n "${GENERATION_SEED}" ]]; then
+  GENERATION_ARGS+=(--generation-seed "${GENERATION_SEED}")
+fi
 
 cd "${REPO_ROOT}"
 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
@@ -32,6 +41,7 @@ TOKENIZERS_PARALLELISM=false \
   --num-frames 61 \
   --num-inference-steps 50 \
   --num-inversion-steps 50 \
+  --seed "${SEED}" \
   --device cuda:0 \
   --fg-device cuda:0 \
   --spatial-attacks no_attack crf30 crf35 gaussian_std5 gaussian_sigma1 \
@@ -39,4 +49,5 @@ TOKENIZERS_PARALLELISM=false \
   --reduced-attack-sample-attacks gaussian_std5 gaussian_sigma1 frame_average2 \
   --reduced-attack-sample-count 40 \
   --cleanup-attack-videos \
-  --skip-vbench
+  --skip-vbench \
+  "${GENERATION_ARGS[@]}"

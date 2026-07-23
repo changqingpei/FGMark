@@ -25,7 +25,7 @@ from wanMark.temporal_recovery.adapter import (
     run_fg_full_shuffle_reorder,
     run_fg_insert_simulation,
 )
-from wanMark.cli import build_parser
+from wanMark.cli import PROJECT_ROOT, build_parser
 
 
 SPATIAL_ATTACKS = ("no_attack", "crf30", "crf35", "gaussian_std5", "avg2", "gaussian_sigma1")
@@ -150,6 +150,7 @@ def _build_wan_args(mode: str, root_dir: Path, cli_args) -> Any:
     args.num_inference_steps = cli_args.num_inference_steps
     args.num_inversion_steps = cli_args.num_inversion_steps
     args.video_fps = cli_args.video_fps
+    args.generation_seed = getattr(cli_args, "generation_seed", None)
 
     args.latent_aggregate_mode = "bayes"
     args.watermark_capacity_mode = cli_args.watermark_capacity_mode
@@ -533,6 +534,10 @@ def _link_base_static_files(base_sample_dir: Path, attack_sample_dir: Path) -> N
         "watermark_bits_16x3.txt",
         "prompt.txt",
         "manifest.json",
+        "conditioning_image.png",
+        "conditioning_image.jpg",
+        "conditioning_image.jpeg",
+        "conditioning_image.webp",
     ):
         src = base_sample_dir / filename
         if src.exists():
@@ -1469,6 +1474,7 @@ def _write_config(
         "spatial_attacks": spatial_attacks,
         "temporal_attacks": temporal_attacks,
         "base_seed": cli_args.seed,
+        "generation_seed": getattr(cli_args, "generation_seed", None),
         "reuse_base_experiment_root": cli_args.reuse_base_experiment_root,
         "reuse_base_root": None if reuse_base_root is None else str(reuse_base_root),
         "fg_repo": str(cli_args.fg_repo),
@@ -1618,18 +1624,18 @@ def parse_args():
     )
     parser.add_argument(
         "--output-root",
-        default=Path("/root/autodl-tmp/Wan2.2/VBench/vbench2_beta_i2v/data/experiment_data"),
+        default=PROJECT_ROOT / "VBench/vbench2_beta_i2v/data/experiment_data",
         type=Path,
     )
     parser.add_argument(
         "--batch-image-dir",
-        default=Path("/root/autodl-tmp/Wan2.2/VBench/vbench2_beta_i2v/data/origin"),
+        default=PROJECT_ROOT / "VBench/vbench2_beta_i2v/data/origin",
         type=Path,
     )
     parser.add_argument("--task-type", default="i2v", choices=["i2v", "t2v"], type=str)
     parser.add_argument(
         "--t2v-prompt-category-dir",
-        default=Path("/root/autodl-tmp/Wan2.2/VBench/prompts/prompts_per_category"),
+        default=PROJECT_ROOT / "VBench/prompts/prompts_per_category",
         type=Path,
     )
     parser.add_argument("--t2v-prompts-per-category", default=10, type=int)
@@ -1684,7 +1690,7 @@ def parse_args():
     )
     parser.add_argument(
         "--model-id",
-        default="/root/autodl-tmp/Wan2.2/Wan2.2-TI2V-5B-Diffusers",
+        default=str(PROJECT_ROOT / "Wan2.2-TI2V-5B-Diffusers"),
         type=str,
     )
     parser.add_argument("--num-samples", default=50, type=int)
@@ -1696,11 +1702,17 @@ def parse_args():
     parser.add_argument("--num-inversion-steps", default=50, type=int)
     parser.add_argument("--video-fps", default=16, type=int)
     parser.add_argument("--seed", default=20260511, type=int)
-    parser.add_argument("--fg-repo", default="/root/autodl-tmp/Wan2.2/wanMark/temporal_recovery", type=Path)
-    parser.add_argument("--fg-cfg", default="/root/autodl-tmp/Wan2.2/wanMark/temporal_recovery/config/eval/spring-M.json", type=Path)
+    parser.add_argument(
+        "--generation-seed",
+        default=None,
+        type=int,
+        help="可选的全局视频生成 seed；省略时按样本名稳定派生并写入 manifest.json",
+    )
+    parser.add_argument("--fg-repo", default=PROJECT_ROOT / "wanMark/temporal_recovery", type=Path)
+    parser.add_argument("--fg-cfg", default=PROJECT_ROOT / "wanMark/temporal_recovery/config/eval/spring-M.json", type=Path)
     parser.add_argument(
         "--fg-checkpoint",
-        default=Path("/root/autodl-tmp/Wan2.2/wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth"),
+        default=PROJECT_ROOT / "fg/models/Tartan-C-T-TSKH-spring540x960-M.pth",
         type=Path,
     )
     parser.add_argument("--fg-device", default=None, type=str)

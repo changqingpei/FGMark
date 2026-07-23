@@ -1,0 +1,19 @@
+{
+  "sample_stem": "animal_00_a black dog wearing halloween costume",
+  "task_type": "t2v",
+  "prompt": "a black dog wearing halloween costume",
+  "conditioning_image": null,
+  "key": "key.txt",
+  "watermark": "watermark_bits.txt",
+  "watermark_bits": 880,
+  "latent_watermark_mode": "watermarked",
+  "generation_seed": 1678638068,
+  "source_index": 0,
+  "base_seed": 20260518,
+  "attack_seed": 20260518,
+  "fixture_sha256": {
+    "prompt.txt": "3fb21413e9864c950afe8bc7c98d7a3527952d903fba1c1c55aad52e68e9f9f9",
+    "key.txt": "2e0bcbd30ad548bbb92298c9820b7eed6e4ed54a6b4fb6cee903b95d2bc8179b",
+    "watermark_bits.txt": "37de169053f2bfab42563c734f06e250687942cdc28fe6460a37bffadf958bd2"
+  }
+}

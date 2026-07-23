@@ -1,0 +1,19 @@
+{
+  "sample_stem": "architecture_08_abandoned building in the woods",
+  "task_type": "t2v",
+  "prompt": "abandoned building in the woods",
+  "conditioning_image": null,
+  "key": "key.txt",
+  "watermark": "watermark_bits.txt",
+  "watermark_bits": 880,
+  "latent_watermark_mode": "watermarked",
+  "generation_seed": 1024651197,
+  "source_index": 18,
+  "base_seed": 20260518,
+  "attack_seed": 20260536,
+  "fixture_sha256": {
+    "prompt.txt": "2ef369dab0ba48820981417f4d4829d1d7844b33409cbfce3509037dd15050c6",
+    "key.txt": "4b3d0b9d759026d86b08c484b8c22e3dca70ffa2c5d58391f5f662fd52f9d5c0",
+    "watermark_bits.txt": "47c101826341ebacf62745a9d23aa8f80bd56491002a6ce282c3b3aa81c843e3"
+  }
+}

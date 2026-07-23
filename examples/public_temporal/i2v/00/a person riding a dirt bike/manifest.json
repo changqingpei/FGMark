@@ -1,0 +1,20 @@
+{
+  "sample_stem": "a person riding a dirt bike",
+  "task_type": "i2v",
+  "prompt": "a person riding a dirt bike",
+  "conditioning_image": "conditioning_image.jpg",
+  "key": "key.txt",
+  "watermark": "watermark_bits.txt",
+  "watermark_bits": 880,
+  "latent_watermark_mode": "watermarked",
+  "generation_seed": 971940256,
+  "source_index": 74,
+  "base_seed": 20260511,
+  "attack_seed": 20260585,
+  "fixture_sha256": {
+    "prompt.txt": "d651027116a8933e58128170f4cd67d925df94c7267e311b3cfd2dc5c034fc35",
+    "key.txt": "4abd99d9e2ad7cda05e8bf04659a872d9b4bd7c15f6ddeac6b4f761028fad4e4",
+    "watermark_bits.txt": "e067b95d4a989302367fa81c512ea1b0f669e26e43802d7d29b337295d003c6e",
+    "conditioning_image.jpg": "9ee03139f571940bad73d9dc64f10435ba259322421f2e46b3460aeb282bb72b"
+  }
+}

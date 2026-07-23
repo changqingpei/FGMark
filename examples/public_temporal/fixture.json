@@ -1,0 +1,47 @@
+{
+  "format_version": 1,
+  "name": "public_temporal_retest_10",
+  "description": "Five I2V and five T2V q10 single-880 temporal robustness examples.",
+  "generation": {
+    "model_id": "Wan2.2-TI2V-5B-Diffusers",
+    "width": 1280,
+    "height": 704,
+    "num_frames": 61,
+    "num_inference_steps": 50,
+    "num_inversion_steps": 50,
+    "video_fps": 16,
+    "video_quality": 10,
+    "watermark_capacity_mode": "single_880",
+    "fg_repo": "wanMark/temporal_recovery",
+    "fg_cfg": "wanMark/temporal_recovery/config/eval/spring-M.json",
+    "fg_checkpoint": "fg/models/Tartan-C-T-TSKH-spring540x960-M.pth",
+    "fg_device": "cuda:0",
+    "fg_insert_count": 40,
+    "fg_delete_count": 28
+  },
+  "tasks": {
+    "i2v": {
+      "source_sample_count": 80,
+      "base_seed": 20260511,
+      "samples": [
+        {"base_root": "i2v/00", "sample_name": "a person riding a dirt bike", "source_index": 74, "attack_seed": 20260585, "generation_seed": 971940256},
+        {"base_root": "i2v/01", "sample_name": "a group of women sitting on the steps of a building", "source_index": 40, "attack_seed": 20260551, "generation_seed": 1932568498},
+        {"base_root": "i2v/02", "sample_name": "a brown and white cow eating hay", "source_index": 15, "attack_seed": 20260526, "generation_seed": 1565034645},
+        {"base_root": "i2v/03", "sample_name": "a large waterfall in the middle of a lush green hillside", "source_index": 46, "attack_seed": 20260557, "generation_seed": 2066648995},
+        {"base_root": "i2v/04", "sample_name": "a blue train traveling through a lush green area", "source_index": 13, "attack_seed": 20260524, "generation_seed": 131506733}
+      ]
+    },
+    "t2v": {
+      "source_sample_count": 80,
+      "base_seed": 20260518,
+      "samples": [
+        {"base_root": "t2v/00", "sample_name": "animal_00_a black dog wearing halloween costume", "source_index": 0, "attack_seed": 20260518, "generation_seed": 1678638068},
+        {"base_root": "t2v/01", "sample_name": "architecture_03_a wooden house overseeing the lake", "source_index": 13, "attack_seed": 20260531, "generation_seed": 1006115562},
+        {"base_root": "t2v/02", "sample_name": "architecture_08_abandoned building in the woods", "source_index": 18, "attack_seed": 20260536, "generation_seed": 1024651197},
+        {"base_root": "t2v/03", "sample_name": "architecture_09_drone video of an abandoned school building in pripyat ukraine", "source_index": 19, "attack_seed": 20260537, "generation_seed": 810825706},
+        {"base_root": "t2v/04", "sample_name": "lifestyle_00_kids celebrating halloween at home", "source_index": 40, "attack_seed": 20260558, "generation_seed": 835931698}
+      ]
+    }
+  },
+  "temporal_attacks": ["full_frame_shuffle", "insert_count40", "delete_count28", "frame_average2"]
+}

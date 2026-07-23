@@ -1,0 +1,19 @@
+{
+  "sample_stem": "architecture_09_drone video of an abandoned school building in pripyat ukraine",
+  "task_type": "t2v",
+  "prompt": "drone video of an abandoned school building in pripyat ukraine",
+  "conditioning_image": null,
+  "key": "key.txt",
+  "watermark": "watermark_bits.txt",
+  "watermark_bits": 880,
+  "latent_watermark_mode": "watermarked",
+  "generation_seed": 810825706,
+  "source_index": 19,
+  "base_seed": 20260518,
+  "attack_seed": 20260537,
+  "fixture_sha256": {
+    "prompt.txt": "67e6178804c46098de1f49ad7ffc73004bc71d959bec42c0b9e2352a50b013c0",
+    "key.txt": "bf2e33f6a2e6ec776355feedae4f2c073b49ad6d948db9f297fe978cb50b6397",
+    "watermark_bits.txt": "6c835019f22fdabded47eecef1033cc0b310f8553096c0790335b56bddad322a"
+  }
+}

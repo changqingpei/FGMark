@@ -1,159 +1,365 @@
 # WanMark
 
-WanMark is an experimental framework for robust watermarking in Wan2.2-based video generation. It combines latent watermarking, first-frame reference watermarking, temporal synchronization recovery, and clean-vs-watermarked quality evaluation for text-to-video and image-to-video generation.
+WanMark is a Wan2.2-based video watermarking evaluation framework. It embeds a
+latent watermark into image-to-video (I2V) or text-to-video (T2V) generation,
+extracts it by inversion, and evaluates robustness against spatial and
+temporal attacks. Temporal recovery can detect and repair frame shuffle,
+insertion, and deletion attacks.
 
-## Highlights
+This repository publishes a self-contained ten-sample reproduction input set
+for the paper examples: five I2V and five T2V q10, single-880-bit samples. It
+contains the exact prompts/images, keys, watermark bits, generation seeds, and
+attack seeds needed to regenerate and evaluate the samples. Generated videos
+and experiment results are intentionally excluded from Git. The full
+80-sample launchers remain available for larger experiments. VBench quality
+evaluation is disabled by the launchers by default because it requires
+additional metric checkpoints.
 
-- Diffusion-latent watermark embedding and inversion-based extraction for Wan2.2 Diffusers pipelines.
-- Robustness evaluation under compression, noise, blur, frame averaging, full frame shuffle, random frame insertion, and random frame deletion.
-- Temporal synchronization recovery module for detecting and repairing frame-order attacks.
-- VBench-compatible clean-vs-watermarked evaluation workflow for measuring visual quality impact.
-
-## Project Structure
+## Repository Layout
 
 ```text
-wanMark/
-  Main paper source package. It contains the generation pipeline, watermark
-  modules, temporal recovery modules, evaluation runners, and shared utilities.
-
-manual_vbench/
-  Utilities for preparing clean-vs-watermarked I2V VBench bundles and
-  summarizing VBench results.
-
-
-scripts/
-  Shell entrypoints for i2v/t2v single_880 and group12x4 formal runs.
-
-requirements.txt
-  Core Python dependencies for the current experiments.
+wanMark/                         Core watermarking and evaluation package
+scripts/                         Public I2V/T2V experiment launchers
+examples/public_temporal/       Five I2V + five T2V reproduction inputs
+fg/                              SEA-RAFT checkpoint directory
+VBench/                          VBench code, prompts, and I2V data layout
+Wan2.2-TI2V-5B-Diffusers/        Local Wan2.2 model directory
+requirements.txt                 Core runtime dependencies
+requirements-repro.txt           Locked versions used for the public fixture
 ```
 
-## Environment
+Run all commands from the repository root.
 
-Python 3.10 and a CUDA-capable GPU are recommended. Install PyTorch with wheels matching your CUDA version first, then install the project dependencies.
+## Requirements
 
-Example for CUDA 12.1:
+- Linux with a CUDA-capable GPU. The formal 80-sample runs are intended for a
+  GPU with at least 40 GB of memory.
+- Python 3.10.
+- A working `ffmpeg` executable on `PATH`.
+- CUDA-compatible PyTorch, matching the driver installed on the machine.
+
+Create an environment and install the core dependencies:
 
 ```bash
-pip install torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
+conda create -n wanmark python=3.10 -y
+conda activate wanmark
+
+# Select the PyTorch index and versions that match your CUDA installation.
+pip install torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 \
+  --index-url https://download.pytorch.org/whl/cu121
 pip install -r requirements.txt
 ```
 
-Some optional acceleration and metric packages, especially `flash-attn`, may require machine-specific CUDA builds. If installation fails, install the other packages first and then install `flash-attn` separately.
-
-## Model Weights and External Assets
-
-Full experiments expect these local assets under the repository root:
-
-```text
-Wan2.2-TI2V-5B-Diffusers/
-wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth
-```
-
-Install the download helpers first:
+For the environment used to produce the public ten-sample reference result,
+use the locked file instead:
 
 ```bash
-pip install -U huggingface_hub gdown
+pip install -r requirements-repro.txt
+pip install flash-attn==2.8.3 --no-build-isolation
 ```
 
-Download the Wan2.2 Diffusers model used by the default I2V/T2V scripts:
+The lock file records the tested Python package versions. PyTorch wheels are
+selected for CUDA 12.1; use a matching NVIDIA driver or install the equivalent
+PyTorch build for the target CUDA runtime before running the experiment.
+
+For VBench quality metrics, install the additional dependency set as well:
 
 ```bash
+pip install -r VBench/requirements.txt
+```
+
+`flash-attn` may need a machine-specific build. Install the other dependencies
+first, then install a wheel or source build compatible with the local CUDA and
+PyTorch versions if it is required by the selected Wan pipeline.
+
+## Model Weights
+
+The default launchers expect the Wan2.2 Diffusers model at
+`Wan2.2-TI2V-5B-Diffusers/`:
+
+```bash
+pip install -U "huggingface-hub[cli]" gdown
+
 hf download Wan-AI/Wan2.2-TI2V-5B-Diffusers \
   --local-dir Wan2.2-TI2V-5B-Diffusers
+
+sha256sum --check examples/public_temporal/model_checksums.sha256
 ```
 
+The checksum command verifies the exact runtime model files used for the
+published fixture. If the upstream `main` branch changes, download the matching
+snapshot whose files satisfy this manifest before comparing numerical results.
 
-Download the SEA-RAFT optical-flow checkpoint required by temporal synchronization recovery. WanMark defaults to the local `.pth` path below:
+Temporal recovery uses the SEA-RAFT Spring-M checkpoint. Download the
+checkpoint from the upstream model zoo and place it at the path used by the
+launchers:
 
 ```bash
-mkdir -p wanMark/temporal_recovery/models /tmp/sea_raft_models
-gdown --folder https://drive.google.com/drive/folders/1YLovlvUW94vciWvTyLf-p3uWscbOQRWW \
-  -O /tmp/sea_raft_models
-find /tmp/sea_raft_models -name 'Tartan-C-T-TSKH-spring540x960-M.pth' \
-  -exec cp {} wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth \
-  \;
+mkdir -p fg/models /tmp/wanmark_sea_raft
+gdown --folder \
+  https://drive.google.com/drive/folders/1YLovlvUW94vciWvTyLf-p3uWscbOQRWW \
+  -O /tmp/wanmark_sea_raft
+find /tmp/wanmark_sea_raft \
+  -name 'Tartan-C-T-TSKH-spring540x960-M.pth' \
+  -exec cp {} fg/models/Tartan-C-T-TSKH-spring540x960-M.pth \;
+
+echo 'adcc169244e99d4e6fe645b60aa8eaf3e4263698a3e870b8fbae618e3d2acc28  fg/models/Tartan-C-T-TSKH-spring540x960-M.pth' \
+  | sha256sum --check
 ```
 
-The same SEA-RAFT model is also listed by the upstream project as `MemorySlices/Tartan-C-T-TSKH-spring540x960-M` on Hugging Face. The default WanMark runners use the local checkpoint file, so make sure this file exists before running temporal attacks:
+The equivalent upstream Hugging Face model is
+`MemorySlices/Tartan-C-T-TSKH-spring540x960-M`. The temporal configuration
+used by WanMark is already tracked at
+`wanMark/temporal_recovery/config/eval/spring-M.json`.
+
+## Ten-Sample Reproduction
+
+The fixed inputs are organized by task and sample rank:
 
 ```text
-wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth
+examples/public_temporal/
+  i2v/
+    00/<sample name>/ ... 04/<sample name>/
+  t2v/
+    00/<sample name>/ ... 04/<sample name>/
+  fixture.json
+  model_checksums.sha256
 ```
 
-For I2V VBench experiments, prepare a local VBench checkout and origin images:
+Each sample includes `prompt.txt`, `key.txt`, `watermark_bits.txt`, and a
+portable `manifest.json`. I2V samples also include
+`conditioning_image.jpg`. The manifest records the original sample index,
+base seed, attack seed, generation seed, and SHA-256 of every fixed input.
+No generated MP4 or evaluation result is stored in this directory.
+
+Run video generation and all temporal evaluations sequentially from the
+repository root:
+
+```bash
+PYTHON_BIN="${CONDA_PREFIX}/bin/python" \
+  bash scripts/run_public_temporal_10.sh
+```
+
+The launcher accepts an optional output directory and device as its first two
+arguments. Extra arguments are forwarded to the evaluator:
+
+```bash
+PYTHON_BIN="${CONDA_PREFIX}/bin/python" \
+  bash scripts/run_public_temporal_10.sh \
+  outputs/public_temporal_repeat cuda:0 --rerun-existing
+```
+
+The script first validates every fixed input hash, regenerates all 10 q10
+videos with their recorded generation seeds, and then runs
+`full_frame_shuffle`, `insert_count40`, `delete_count28`, and
+`frame_average2` for each sample with its recorded attack seed. The reference
+run produced these aggregate final accuracies:
+
+| Attack | Accuracy |
+| --- | ---: |
+| `full_frame_shuffle` | 0.9752272248 |
+| `insert_count40` | 0.9999999404 |
+| `delete_count28` | 0.9843181312 |
+| `frame_average2` | 0.9999999404 |
+
+A successful run ends with `status.json` set to `finished` and writes only
+local, Git-ignored artifacts:
 
 ```text
-VBench/
+outputs/public_temporal_reproduction/
+  status.json                  # {"status": "finished", "completed": 10}
+  summary.json                 # all sample metrics and aggregate accuracies
+  generated_base/              # regenerated q10 I2V/T2V videos
+  transcripts/                 # one complete log per sample
+  i2v_00/ ... i2v_04/
+  t2v_00/ ... t2v_04/
+```
+
+Re-running the same command reuses readable generated videos and completed
+evaluation reports. Use a fresh output directory for an independent repeat,
+`--regenerate-videos` to force generation again, or `--rerun-existing` to
+repeat completed attacks/extraction. Matching the locked dependencies, model
+checksums, prompts/images, keys, watermark bits, and seeds reproduces the
+published procedure. CUDA kernels and video encoders can still produce small
+cross-hardware numerical differences, so byte-identical MP4 output is not
+claimed across different GPU, driver, or FFmpeg builds.
+
+## Data Preparation
+
+I2V samples are read from:
+
+```text
 VBench/vbench2_beta_i2v/data/origin/
 ```
 
-The default local experiment root is:
+If the VBench I2V archive is available in the checkout, extract it with:
+
+```bash
+unzip -q VBench/vbench2_beta_i2v/data/origin.zip \
+  -d VBench/vbench2_beta_i2v/data/
+```
+
+T2V prompts are read from the sorted text files in:
 
 ```text
-VBench/vbench2_beta_i2v/data/experiment_data/
+VBench/prompts/prompts_per_category/
 ```
 
-## Basic Usage
+The public T2V launcher takes the first 10 non-empty prompts from each
+category and evaluates 80 samples with the current prompt set. The public I2V
+launcher selects 80 images uniformly from the first 200 images by filename.
 
-Run commands from the repository root.
+## Reproducibility and Seeds
 
-### Batch Watermark Embedding
+The launchers expose the experiment seed as a positional argument and pass it
+to `formal_runner --seed`:
+
+| Task | Default public seed | Use |
+| --- | ---: | --- |
+| I2V | `20260511` | spatial and temporal attack seed |
+| T2V | `20260518` | spatial and temporal attack seed |
+
+For a sample at index `i` in the selected source order, the attack seed is
+`seed + i`. The base seed and selected sample names are written to
+`watermarked_suite/config.json`. This makes frame attack generation and attack
+retries deterministic.
+
+Video generation has a separate optional `--generation-seed` argument. When it
+is omitted, the current implementation derives a stable seed from the sample
+name using SHA-256 and records it in each sample's `manifest.json`. To use one
+explicit generation seed for all samples, pass it as the fifth positional
+launcher argument. The generation seed is independent of the attack seed.
+
+Keys and initial watermark bitmaps are generated once per sample and stored in
+the sample directory. Existing videos and watermark files are reused on a
+resume. Therefore, preserve the generated `base/` directory and its manifests
+when exact bit-for-bit reproduction of an earlier run is required; setting the
+attack seed alone does not recreate a previously generated random key or
+watermark file.
+
+For the published ten-sample input set, the keys, watermark bits,
+conditioning images, prompts, generation seeds, and attack seeds are tracked
+under `examples/public_temporal/`. The reproduction command therefore does
+not depend on the private 80-sample experiment directories used to select
+these examples. Generated videos and results remain local under `outputs/`.
+
+## I2V Evaluation
+
+The default I2V settings are 80 samples, uniform selection from the first 200
+images, 1280x704 resolution, 61 frames, 50 generation steps, and 50 inversion
+steps. `single_880` is the 880-bit configuration. `group12x4` is the grouped
+12-way configuration used for the 880*12-bit experiment.
+
+### I2V 880 bits
 
 ```bash
-python -m wanMark.cli \
-  --mode embed_batch \
-  --batch_limit 5 \
-  --batch_image_dir VBench/vbench2_beta_i2v/data/origin \
-  --experiment_root_dir VBench/vbench2_beta_i2v/data/experiment_data/debug_run \
-  --model_id Wan2.2-TI2V-5B-Diffusers \
-  --num_frames 61 \
-  --height 704 \
-  --width 1280
+bash scripts/run_i2v_single880.sh \
+  formal_i2v_80_single880 \
+  Wan2.2-TI2V-5B-Diffusers \
+  single_880 \
+  20260511
 ```
 
-### Batch Watermark Extraction
+### I2V 880*12 bits
 
 ```bash
-python -m wanMark.cli \
-  --mode extract_batch \
-  --batch_limit 5 \
-  --experiment_root_dir VBench/vbench2_beta_i2v/data/experiment_data/debug_run \
-  --model_id Wan2.2-TI2V-5B-Diffusers \
-  --num_frames 61 \
-  --height 704 \
-  --width 1280
+bash scripts/run_i2v_group12x4.sh \
+  formal_i2v_80_group12x4 \
+  Wan2.2-TI2V-5B-Diffusers \
+  20260511
 ```
 
-### Formal I2V Robustness Evaluation
+To override the generation seed as well, append it after the attack seed. For
+example:
 
 ```bash
-bash scripts/run_i2v_single880.sh formal_eval80_single880
+bash scripts/run_i2v_single880.sh \
+  formal_i2v_80_single880_custom_seed \
+  Wan2.2-TI2V-5B-Diffusers single_880 20260511 123456
 ```
 
-The formal runner generates watermarked videos, applies spatial and temporal attacks, runs extraction, invokes temporal recovery when needed, and writes JSON summaries under the selected experiment directory.
+## T2V Evaluation
 
-## Main Modules
+The default T2V settings are 80 prompts, 8 prompt categories with 10 prompts
+per category, 1280x704 resolution, 61 frames, 50 generation steps, and 50
+inversion steps.
 
-- `wanMark/cli.py`: single-sample and batch embedding/extraction entrypoint.
-- `wanMark/pipeline/embed.py`: watermark generation and Wan2.2 Diffusers video generation.
-- `wanMark/pipeline/extract.py`: inversion-based latent watermark extraction and accuracy reporting.
-- `wanMark/watermark/`: latent watermark codec and syndrome decoding utilities.
-- `wanMark/temporal_recovery/`: frame shuffle, insertion, and deletion detection/recovery.
-- `wanMark/evaluation/robustness.py`: spatial and temporal attack evaluation.
-- `wanMark/evaluation/formal_runner.py`: clean generation, robustness evaluation, and optional VBench orchestration.
+### T2V 880 bits
 
-## Evaluation Notes
+```bash
+bash scripts/run_t2v_single880.sh \
+  formal_t2v_80_single880 \
+  Wan2.2-TI2V-5B-Diffusers \
+  single_880 \
+  20260518
+```
 
-- Current latent watermark length: `880` bits.
-- Exposed capacity modes: `single_880` and `group12x4`.
-- Default resolution: `1280x704`.
-- Default video length: `61` frames.
-- Default generation and inversion steps: `50`.
-- Timing attacks are evaluated as single attacks: shuffle, insertion, or deletion, without mixed temporal attacks.
-- Frame insertion preserves the original order and inserts random frames.
-- Frame deletion preserves the original order and randomly removes frames.
+### T2V 880*12 bits
+
+```bash
+bash scripts/run_t2v_group12x4.sh \
+  formal_t2v_80_group12x4 \
+  Wan2.2-TI2V-5B-Diffusers \
+  20260518
+```
+
+The model argument is optional because all four launchers default to
+`Wan2.2-TI2V-5B-Diffusers` in the repository root. It is shown explicitly in
+the commands to make the model choice visible in a paper appendix.
+
+The Python executable can also be overridden without editing the scripts:
+
+```bash
+PYTHON_BIN="$CONDA_PREFIX/bin/python" \
+  bash scripts/run_i2v_single880.sh formal_i2v_80_single880
+```
+
+## Outputs and Resume Behavior
+
+For an experiment named `EXP`, outputs are written under:
+
+```text
+VBench/vbench2_beta_i2v/data/experiment_data/EXP/
+  watermarked_suite/
+    config.json
+    base/<sample_name>/
+    spatial/<attack_name>/
+    temporal/<attack_name>/
+    overall_summary.json
+  clean/
+  formal_summary.json
+```
+
+Each sample directory contains the generated video, key, watermark bits,
+prompt copy, `manifest.json`, and extraction reports. Attack videos are
+removed after extraction by default to control disk usage; summaries and JSON
+metadata are retained.
+
+The runner is resume-safe. Re-running the same command reuses readable base
+videos and completed extraction reports. Use a new `--experiment-name` when
+changing a generation, watermark mode, model, resolution, or seed.
+
+The four launchers pass `--skip-vbench`, so they perform generation, attacks,
+temporal processing, and watermark extraction only. To run the optional VBench
+comparison, remove `--skip-vbench` from the selected launcher and ensure the
+VBench metric checkpoints are installed according to the VBench documentation.
+
+## Direct Entry Points
+
+For a single sample or custom batch, use the package CLI:
+
+```bash
+python -m wanMark.cli --help
+python -m wanMark.evaluation.formal_runner --help
+python -m wanMark.evaluation.robustness --help
+```
+
+The low-level CLI uses `--generation_seed` (underscore) for compatibility with
+the existing single-sample interface. The formal and robustness runners use
+the public `--generation-seed` spelling.
 
 ## Acknowledgements
 
-WanMark builds on Wan2.2, Hugging Face Diffusers, VBench, and optical-flow based temporal recovery components.
+WanMark uses Wan2.2, Hugging Face Diffusers, VBench, SEA-RAFT, and related
+open-source components. Please cite the corresponding upstream projects and
+follow their licenses when redistributing this repository.

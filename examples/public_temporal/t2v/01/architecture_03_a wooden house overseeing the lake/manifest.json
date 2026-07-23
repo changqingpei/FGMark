@@ -1,0 +1,19 @@
+{
+  "sample_stem": "architecture_03_a wooden house overseeing the lake",
+  "task_type": "t2v",
+  "prompt": "a wooden house overseeing the lake",
+  "conditioning_image": null,
+  "key": "key.txt",
+  "watermark": "watermark_bits.txt",
+  "watermark_bits": 880,
+  "latent_watermark_mode": "watermarked",
+  "generation_seed": 1006115562,
+  "source_index": 13,
+  "base_seed": 20260518,
+  "attack_seed": 20260531,
+  "fixture_sha256": {
+    "prompt.txt": "92bf7d4d512e168bed4d28fba24e9680d518d514a90c5fcb99cf8304b2aeff74",
+    "key.txt": "d2716bdf310cb51adc36d9b254dbf76a29b62affbfc925d1e2944c591018039e",
+    "watermark_bits.txt": "dc2294fcfe0c8eaec3765cc5bbf58423cd286ec50060cddb339efd8711395ba0"
+  }
+}

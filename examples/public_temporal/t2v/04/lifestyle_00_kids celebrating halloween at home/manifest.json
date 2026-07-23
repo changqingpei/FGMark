@@ -1,0 +1,19 @@
+{
+  "sample_stem": "lifestyle_00_kids celebrating halloween at home",
+  "task_type": "t2v",
+  "prompt": "kids celebrating halloween at home",
+  "conditioning_image": null,
+  "key": "key.txt",
+  "watermark": "watermark_bits.txt",
+  "watermark_bits": 880,
+  "latent_watermark_mode": "watermarked",
+  "generation_seed": 835931698,
+  "source_index": 40,
+  "base_seed": 20260518,
+  "attack_seed": 20260558,
+  "fixture_sha256": {
+    "prompt.txt": "e7f8d0f13a15baed16f7164ffcd36f66b5c590a16db1db73c3d457a13227391c",
+    "key.txt": "884b34ce4a040f9c79ed8844e9bf2ddfe7e4b595271d71fa391b14d90f8579f0",
+    "watermark_bits.txt": "8f3eab14976e92327925772839db8fd98f77a074ea9f7fc2e9a5c781be01b667"
+  }
+}

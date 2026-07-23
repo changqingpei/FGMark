@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from wanMark.cli import PROJECT_ROOT
 from wanMark.evaluation.robustness import (
     _build_wan_args,
     _cleanup_cuda,
@@ -185,25 +186,25 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--output-root",
-        default=Path("/root/autodl-tmp/Wan2.2/VBench/vbench2_beta_i2v/data/experiment_data"),
+        default=PROJECT_ROOT / "VBench/vbench2_beta_i2v/data/experiment_data",
         type=Path,
     )
     parser.add_argument(
         "--batch-image-dir",
-        default=Path("/root/autodl-tmp/Wan2.2/VBench/vbench2_beta_i2v/data/origin"),
+        default=PROJECT_ROOT / "VBench/vbench2_beta_i2v/data/origin",
         type=Path,
     )
     parser.add_argument("--prompt-dir", default=None, type=str)
     parser.add_argument("--task-type", default="i2v", choices=["i2v", "t2v"], type=str)
     parser.add_argument(
         "--t2v-prompt-category-dir",
-        default=Path("/root/autodl-tmp/Wan2.2/VBench/prompts/prompts_per_category"),
+        default=PROJECT_ROOT / "VBench/prompts/prompts_per_category",
         type=Path,
     )
     parser.add_argument("--t2v-prompts-per-category", default=10, type=int)
     parser.add_argument(
         "--model-id",
-        default="/root/autodl-tmp/Wan2.2/Wan2.2-TI2V-5B-Diffusers",
+        default=str(PROJECT_ROOT / "Wan2.2-TI2V-5B-Diffusers"),
         type=str,
     )
     parser.add_argument("--num-samples", default=200, type=int)
@@ -216,11 +217,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--num-inversion-steps", default=50, type=int)
     parser.add_argument("--video-fps", default=16, type=int)
     parser.add_argument("--seed", default=20260518, type=int)
-    parser.add_argument("--fg-repo", default=Path("/root/autodl-tmp/Wan2.2/wanMark/temporal_recovery"), type=Path)
-    parser.add_argument("--fg-cfg", default=Path("/root/autodl-tmp/Wan2.2/wanMark/temporal_recovery/config/eval/spring-M.json"), type=Path)
+    parser.add_argument(
+        "--generation-seed",
+        default=None,
+        type=int,
+        help="可选的全局视频生成 seed；省略时按样本名稳定派生并写入 manifest.json",
+    )
+    parser.add_argument("--fg-repo", default=PROJECT_ROOT / "wanMark/temporal_recovery", type=Path)
+    parser.add_argument("--fg-cfg", default=PROJECT_ROOT / "wanMark/temporal_recovery/config/eval/spring-M.json", type=Path)
     parser.add_argument(
         "--fg-checkpoint",
-        default=Path("/root/autodl-tmp/Wan2.2/wanMark/temporal_recovery/models/Tartan-C-T-TSKH-spring540x960-M.pth"),
+        default=PROJECT_ROOT / "fg/models/Tartan-C-T-TSKH-spring540x960-M.pth",
         type=Path,
     )
     parser.add_argument("--fg-max-frames", default=None, type=int)
@@ -289,7 +296,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--spatial-attacks", nargs="*", default=DEFAULT_SPATIAL_ATTACKS)
     parser.add_argument("--temporal-attacks", nargs="*", default=DEFAULT_TEMPORAL_ATTACKS)
-    parser.add_argument("--vbench-repo", default=Path("/root/autodl-tmp/Wan2.2/VBench"), type=Path)
+    parser.add_argument("--vbench-repo", default=PROJECT_ROOT / "VBench", type=Path)
     parser.add_argument("--vbench-ratio", default="16-9", type=str)
     parser.add_argument("--vbench-dimensions", nargs="*", default=DEFAULT_VBENCH_DIMENSIONS)
     parser.add_argument("--skip-vbench", action="store_true")

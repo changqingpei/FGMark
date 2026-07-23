@@ -1,0 +1,20 @@
+{
+  "sample_stem": "a large waterfall in the middle of a lush green hillside",
+  "task_type": "i2v",
+  "prompt": "a large waterfall in the middle of a lush green hillside",
+  "conditioning_image": "conditioning_image.jpg",
+  "key": "key.txt",
+  "watermark": "watermark_bits.txt",
+  "watermark_bits": 880,
+  "latent_watermark_mode": "watermarked",
+  "generation_seed": 2066648995,
+  "source_index": 46,
+  "base_seed": 20260511,
+  "attack_seed": 20260557,
+  "fixture_sha256": {
+    "prompt.txt": "16a3cb1e7904a50405684f24a8fa5d281829fec70a59f9203b5afb188196d97d",
+    "key.txt": "5c1a6350ec35a9f1498d95dab3ae03eb9fbd526c2af9d6092d0d2e7182fead9f",
+    "watermark_bits.txt": "f80818e3e912e5ef5f8991a14c0ec9a7f51346709a4533d1715b4b4fedfd972c",
+    "conditioning_image.jpg": "a59f7fc1ed2e5783306d28542ab9d2283041834f0d11799227a07e60691131a8"
+  }
+}

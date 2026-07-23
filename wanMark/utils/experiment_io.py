@@ -126,6 +126,7 @@ def build_sample_paths(args, sample_stem):
         "watermark_path": watermark_path,
         "watermark_capacity_mode": watermark_mode,
         "manifest_path": sample_dir / "manifest.json",
+        "conditioning_image_path": resolve_image_path(sample_dir, "conditioning_image"),
         "extract_report_path": sample_dir / "extract_report.json",
         "attacked_video_path": sample_dir / "video_attacked.mp4",
         "avg_bits_path": sample_dir / "avg_extracted_bits.txt",
