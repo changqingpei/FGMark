@@ -186,6 +186,29 @@ claimed across different GPU, driver, or FFmpeg builds.
 
 ## Data Preparation
 
+### Obtain VBench Assets
+
+Clone the official VBench repository to obtain the original VBench T2V prompt
+files:
+
+```bash
+git clone https://github.com/Vchitect/VBench.git VBench
+```
+
+The VBench-I2V Image Suite used by VBench++ is not included in the Git clone.
+Download it from the [official Google Drive folder](https://drive.google.com/drive/folders/1fdOZKQ7HWZtgutCKKA7CMzOhMFUGv4Zx?usp=sharing), or run the official download script:
+
+```bash
+python -m pip install gdown
+(
+  cd VBench
+  bash vbench2_beta_i2v/download_data.sh
+)
+```
+
+After downloading, the I2V assets are stored under
+`VBench/vbench2_beta_i2v/data/`.
+
 I2V samples are read from:
 
 ```text
