@@ -1,6 +1,6 @@
-# FGmark
+# 🎉 Congratulations! Our paper has been accepted to AAAI 2027.
 
-🎉 **Congratulations! Our paper has been accepted to AAAI 2027.**
+# FGmark
 
 FGmark is a Wan2.2-based video watermarking evaluation framework. It embeds a
 latent watermark into image-to-video (I2V) or text-to-video (T2V) generation,
