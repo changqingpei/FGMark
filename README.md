@@ -1,5 +1,7 @@
 # FGmark
 
+🎉 **Congratulations! Our paper has been accepted to AAAI 2027.**
+
 FGmark is a Wan2.2-based video watermarking evaluation framework. It embeds a
 latent watermark into image-to-video (I2V) or text-to-video (T2V) generation,
 extracts it by inversion, and evaluates robustness against spatial and
@@ -15,20 +17,25 @@ experiment launchers remain available for larger evaluations. VBench quality
 evaluation is disabled by the launchers by default because it requires
 additional metric checkpoints.
 
+The ten-sample fixture is a functional reproducibility subset and is not
+expected to reproduce the aggregate values in the paper tables.
+
 ## Repository Layout
 
 ```text
-FGmark/                         Core watermarking and evaluation package
-scripts/                         Public I2V/T2V experiment launchers
-examples/public_temporal/       Five I2V + five T2V reproduction inputs
-fg/                              SEA-RAFT checkpoint directory
-VBench/                          VBench code, prompts, and I2V data layout
-Wan2.2-TI2V-5B-Diffusers/        Local Wan2.2 model directory
+.gitignore                       Archive and generated-artifact policy
+FGmark/                          Core package, evaluation, and temporal recovery
+examples/public_temporal/        Five I2V + five T2V fixed reproduction inputs
+manual_vbench/                   Local VBench bundle preparation utilities
+scripts/                          Public and formal experiment launchers
+README.md                         Reproduction and evaluation instructions
 requirements.txt                 Core runtime dependencies
 requirements-repro.txt           Locked versions used for the public fixture
 ```
 
-Run all commands from the repository root.
+This tree lists the top-level content of the submission archive. Model weights,
+VBench assets, generated videos, and experiment outputs are not included. Run
+all commands from the extracted archive root.
 
 ## Requirements
 
@@ -38,16 +45,15 @@ Run all commands from the repository root.
 - A working `ffmpeg` executable on `PATH`.
 - CUDA-compatible PyTorch, matching the driver installed on the machine.
 
-Create an environment and install the core dependencies:
+Create an environment, install a CUDA-compatible PyTorch build from the
+package channel configured for the review environment, and then install the
+core dependencies:
 
 ```bash
 conda create -n fgmark python=3.10 -y
 conda activate fgmark
 
-# Select the PyTorch index and versions that match your CUDA installation.
-pip install torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 \
-  --index-url https://download.pytorch.org/whl/cu121
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 For the environment used to produce the public ten-sample reference result,
@@ -72,44 +78,33 @@ pip install -r VBench/requirements.txt
 first, then install a wheel or source build compatible with the local CUDA and
 PyTorch versions if it is required by the selected Wan pipeline.
 
-## Model Weights
+## Runtime Assets
 
-The default launchers expect the Wan2.2 Diffusers model at
-`Wan2.2-TI2V-5B-Diffusers/`:
+Large third-party model weights, metric checkpoints, and the full VBench++
+dataset are not stored in this submission archive. They must be placed locally
+before running generation or the full formal evaluation.
 
-```bash
-pip install -U "huggingface-hub[cli]" gdown
+Prepare the following paths relative to the extracted archive root:
 
-hf download Wan-AI/Wan2.2-TI2V-5B-Diffusers \
-  --local-dir Wan2.2-TI2V-5B-Diffusers
-
-sha256sum --check examples/public_temporal/model_checksums.sha256
+```text
+Wan2.2-TI2V-5B-Diffusers/
+fg/models/Tartan-C-T-TSKH-spring540x960-M.pth
+VBench/
+  prompts/prompts_per_category/
+  vbench2_beta_i2v/data/origin/
 ```
 
-The checksum command verifies the exact runtime model files used for the
-published fixture. If the upstream `main` branch changes, download the matching
-snapshot whose files satisfy this manifest before comparing numerical results.
-
-Temporal recovery uses the SEA-RAFT Spring-M checkpoint. Download the
-checkpoint from the upstream model zoo and place it at the path used by the
-launchers:
+The exact Wan model file hashes used for the public fixture are recorded in
+`examples/public_temporal/model_checksums.sha256`. After placing the local
+runtime assets, verify them with:
 
 ```bash
-mkdir -p fg/models /tmp/fgmark_sea_raft
-gdown --folder \
-  https://drive.google.com/drive/folders/1YLovlvUW94vciWvTyLf-p3uWscbOQRWW \
-  -O /tmp/fgmark_sea_raft
-find /tmp/fgmark_sea_raft \
-  -name 'Tartan-C-T-TSKH-spring540x960-M.pth' \
-  -exec cp {} fg/models/Tartan-C-T-TSKH-spring540x960-M.pth \;
-
+sha256sum --check examples/public_temporal/model_checksums.sha256
 echo 'adcc169244e99d4e6fe645b60aa8eaf3e4263698a3e870b8fbae618e3d2acc28  fg/models/Tartan-C-T-TSKH-spring540x960-M.pth' \
   | sha256sum --check
 ```
 
-The equivalent upstream Hugging Face model is
-`MemorySlices/Tartan-C-T-TSKH-spring540x960-M`. The temporal configuration
-used by FGmark is already tracked at
+The temporal configuration is included at
 `FGmark/temporal_recovery/config/eval/spring-M.json`.
 
 ## Ten-Sample Reproduction
@@ -186,52 +181,21 @@ claimed across different GPU, driver, or FFmpeg builds.
 
 ## Data Preparation
 
-### Obtain VBench Assets
+The archive includes all prompts, conditioning images, keys, watermark bits,
+and seeds needed for the ten-sample fixture under
+`examples/public_temporal/`. No external dataset is needed for that subset.
 
-Clone the official VBench repository to obtain the original VBench T2V prompt
-files:
-
-```bash
-git clone https://github.com/Vchitect/VBench.git VBench
-```
-
-The VBench-I2V Image Suite used by VBench++ is not included in the Git clone.
-Download it from the [official Google Drive folder](https://drive.google.com/drive/folders/1fdOZKQ7HWZtgutCKKA7CMzOhMFUGv4Zx?usp=sharing), or run the official download script:
-
-```bash
-python -m pip install gdown
-(
-  cd VBench
-  bash vbench2_beta_i2v/download_data.sh
-)
-```
-
-After downloading, the I2V assets are stored under
-`VBench/vbench2_beta_i2v/data/`.
-
-I2V samples are read from:
+For a full formal run, prepare these local VBench++ inputs relative to the
+archive root:
 
 ```text
-VBench/vbench2_beta_i2v/data/origin/
+I2V images: VBench/vbench2_beta_i2v/data/origin/
+T2V prompts: VBench/prompts/prompts_per_category/
 ```
 
-If the VBench I2V archive is available in the checkout, extract it with:
-
-```bash
-unzip -q VBench/vbench2_beta_i2v/data/origin.zip \
-  -d VBench/vbench2_beta_i2v/data/
-```
-
-T2V prompts are read from the sorted text files in:
-
-```text
-VBench/prompts/prompts_per_category/
-```
-
-The formal T2V launcher reads non-empty prompts from each configured category.
-The formal I2V launcher selects images uniformly from the configured source
-image range. The experiment sample count is controlled by the launcher and
-runner configuration.
+The formal T2V launcher reads the first 40 non-empty prompts from each of the
+eight configured categories. The formal I2V launcher uniformly selects 300
+images from the configured 355-image source pool.
 
 ## Reproducibility and Seeds
 
@@ -269,9 +233,9 @@ examples. Generated videos and results remain local under `outputs/`.
 
 ## I2V Evaluation
 
-The formal I2V experiment uses uniform image selection, 1280x704 resolution,
-61 frames, 50 generation steps, and 50 inversion steps. The sample count is
-set by the launcher configuration. `single_880` is the 880-bit configuration.
+The formal I2V experiment uniformly selects 300 images from the 355-image
+VBench++ I2V suite and uses 1280x704 resolution, 61 frames, 50 generation
+steps, and 50 inversion steps. `single_880` is the 880-bit configuration.
 `group12x4` is the grouped 12-way configuration used for the 880*12-bit
 experiment.
 
@@ -279,7 +243,7 @@ experiment.
 
 ```bash
 bash scripts/run_i2v_single880.sh \
-  formal_i2v_80_single880 \
+  formal_i2v_300_single880 \
   Wan2.2-TI2V-5B-Diffusers \
   single_880 \
   20260511
@@ -289,7 +253,7 @@ bash scripts/run_i2v_single880.sh \
 
 ```bash
 bash scripts/run_i2v_group12x4.sh \
-  formal_i2v_80_group12x4 \
+  formal_i2v_300_group12x4 \
   Wan2.2-TI2V-5B-Diffusers \
   20260511
 ```
@@ -299,21 +263,21 @@ example:
 
 ```bash
 bash scripts/run_i2v_single880.sh \
-  formal_i2v_80_single880_custom_seed \
+  formal_i2v_300_single880_custom_seed \
   Wan2.2-TI2V-5B-Diffusers single_880 20260511 123456
 ```
 
 ## T2V Evaluation
 
-The formal T2V experiment reads prompts from the configured categories and
-uses 1280x704 resolution, 61 frames, 50 generation steps, and 50 inversion
-steps. The prompt and sample counts are set by the launcher configuration.
+The formal T2V experiment selects the first 40 non-empty prompts from each of
+the eight configured categories (320 samples total) and uses 1280x704
+resolution, 61 frames, 50 generation steps, and 50 inversion steps.
 
 ### T2V 880 bits
 
 ```bash
 bash scripts/run_t2v_single880.sh \
-  formal_t2v_80_single880 \
+  formal_t2v_320_single880 \
   Wan2.2-TI2V-5B-Diffusers \
   single_880 \
   20260518
@@ -323,7 +287,7 @@ bash scripts/run_t2v_single880.sh \
 
 ```bash
 bash scripts/run_t2v_group12x4.sh \
-  formal_t2v_80_group12x4 \
+  formal_t2v_320_group12x4 \
   Wan2.2-TI2V-5B-Diffusers \
   20260518
 ```
@@ -336,7 +300,7 @@ The Python executable can also be overridden without editing the scripts:
 
 ```bash
 PYTHON_BIN="$CONDA_PREFIX/bin/python" \
-  bash scripts/run_i2v_single880.sh formal_i2v_80_single880
+  bash scripts/run_i2v_single880.sh formal_i2v_300_single880
 ```
 
 ## Outputs and Resume Behavior
